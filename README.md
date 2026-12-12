@@ -10,8 +10,19 @@
 
 vLLM-Duo aims to accelerate LLM inference by reducing how often a large model
 needs to run. It keeps a small and a large language model on one GPU and uses a
-router to choose which model generates each token or span. Separate KV caches
-keep both models aligned with the accepted output. It supports local inference
+router to choose which model generates each token or span.
+
+| Router | Small Language Model | Large Language Model | Router Link | vLLM-Duo Integration |
+| --- | --- | --- | --- | --- |
+| Entropy (heuristic) | Qwen3-0.6B | Qwen3-8B | [Implementation; no checkpoint](https://github.com/meihant/Canary/tree/main/baseline) | Pending (HF implementation available) |
+| R2R | Qwen3-0.6B | Qwen3-8B | [Checkpoint](https://huggingface.co/nics-efc/R2R_router_collections/tree/main/Qwen3-0.6B%2BQwen3-8B) | Pending |
+| CITER | Qwen3-0.6B | Qwen3-32B | [Checkpoint registry](https://github.com/meihant/Canary/blob/main/checkpoints/baselines.json) | Pending |
+| Co-LLM | Co-LLM Qwen3-0.6B | Qwen3-32B | [Model registry](https://github.com/meihant/Canary/blob/main/checkpoints/baselines.json) | Pending |
+| GRPO switch policy | Qwen3-0.6B | Qwen3-8B | [Checkpoint](https://github.com/meihant/vllm-duo/blob/main/grpo_switch_policy_2600.pt) | Adapter available |
+| **Comb-Jellies (ours)** | Qwen3-0.6B | Qwen3-8B | [Checkpoint](https://github.com/meihant/comb_jellies_pub/tree/main/model/qwen3-0.6b-to-8b) | Adapter available |
+| **Canary (ours)** | Qwen3-0.6B | Qwen3-8B | [Checkpoints](https://github.com/meihant/Canary/tree/main/checkpoints) | `native_three_margin` adapter available |
+
+Separate KV caches keep both models aligned with the accepted output. It supports local inference
 and an OpenAI-compatible server with the same configuration. The examples use
 Qwen3-0.6B and Qwen3-8B.
 
