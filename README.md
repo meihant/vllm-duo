@@ -8,10 +8,11 @@
 
 # vLLM-Duo
 
-vLLM-Duo runs a small and a large language model together on one GPU. A router
-chooses which model generates each token or span, while separate KV caches keep
-both models aligned with the accepted output. It supports local inference and
-an OpenAI-compatible server with the same configuration. The examples use
+vLLM-Duo aims to accelerate LLM inference by reducing how often a large model
+needs to run. It keeps a small and a large language model on one GPU and uses a
+router to choose which model generates each token or span. Separate KV caches
+keep both models aligned with the accepted output. It supports local inference
+and an OpenAI-compatible server with the same configuration. The examples use
 Qwen3-0.6B and Qwen3-8B.
 
 ## Environment setup
