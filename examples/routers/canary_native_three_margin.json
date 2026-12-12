@@ -1,0 +1,18 @@
+{
+  "model": "./models/Qwen3-0.6B",
+  "additional_config": {
+    "dual_model": {
+      "enabled": true,
+      "large_model": "./models/Qwen3-8B",
+      "mode": "lazy",
+      "sync_forward_enabled": true,
+      "router_type": "canary_native_three_margin",
+      "router_source": "./routers/canary",
+      "router_checkpoint": "./routers/canary/checkpoints/native_three_margin.pt",
+      "router_large_threshold": 0.5,
+      "queue_large": true,
+      "large_min_batch_size": 4,
+      "large_max_wait_steps": 4
+    }
+  }
+}

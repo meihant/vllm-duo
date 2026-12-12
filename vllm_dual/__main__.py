@@ -1,4 +1,4 @@
-"""Generate text or benchmark the single-GPU Qwen3 GRPO router."""
+"""Run or serve dual-model inference, or use the legacy GRPO benchmarks."""
 import argparse
 import os
 import sys
@@ -12,8 +12,13 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] in {"run", "serve"}:
+        from .configured import main as configured_main
+        return configured_main()
     parser = argparse.ArgumentParser(prog="python -m vllm_dual", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("run", help="Generate using a router configuration file")
+    commands.add_parser("serve", help="Start an OpenAI-compatible server using a configuration file")
     common = argparse.ArgumentParser(add_help=False)
     add_grpo_threshold_args(common)
     common.add_argument("--variant", choices=("v1", "v2", "v3"), default="v1",

@@ -18,7 +18,7 @@ from vllm.v1.worker.gpu_model_runner import GPUModelRunner
 from vllm.v1.worker.gpu_worker import Worker
 
 from .config import DualModelConfig
-from .grpo_router import GrpoRouter
+from .routers import load_router
 from .model_runner import DualRuntime
 from .router import LARGE, SMALL, ROUTE_NAMES, DeterministicRouter
 from .scheduler_output import DualStepMetadata
@@ -48,7 +48,7 @@ class DualWorker(Worker):
             p_large=self.dual_model_config.p_large,
             forced_routes=self.dual_model_config.forced_routes,
         )
-        self.grpo_router: GrpoRouter | None = None
+        self.grpo_router = None
         self.dual_request_states: dict[str, DualRequestState] = {}
         self.large_model_runner: GPUModelRunner | None = None
         self.pending_dual_steps: dict[
@@ -144,10 +144,8 @@ class DualWorker(Worker):
         assert large_vllm_config is not None
         self._check_model_compatibility()
         if self.dual_model_config.router_checkpoint:
-            self.grpo_router = GrpoRouter(
-                self.dual_model_config.router_checkpoint, self.model_config.model,
-                self.model_config.hf_config.hidden_size, self.device,
-                large_threshold=self.dual_model_config.router_large_threshold,
+            self.grpo_router = load_router(
+                self.dual_model_config, self.model_config, self.device, self.model_runner
             )
         if self.dual_model_config.merge_route_readback:
             self.device_routes = None

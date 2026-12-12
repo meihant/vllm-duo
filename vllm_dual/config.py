@@ -56,23 +56,35 @@ class DualModelConfig:
     large_kv_cache_bytes: int = 1440 << 20
     trace_path: str | None = "artifacts/traces/dual.jsonl"
     router_checkpoint: str | None = None
+    router_type: str = "grpo"
+    router_source: str | None = None
     router_large_threshold: float = DEFAULT_LARGE_THRESHOLD
     queue_large: bool = False
     merge_route_readback: bool = False
 
     def __post_init__(self) -> None:
+        if self.router_type not in {"grpo", "comb_jellies", "canary_native_three_margin"}:
+            raise ValueError(f"Unsupported router_type: {self.router_type}")
+        if self.router_type != "grpo" and not (self.router_checkpoint and self.router_source):
+            raise ValueError("This router requires router_checkpoint and router_source")
+        if self.router_type == "comb_jellies":
+            if self.router_large_threshold != 0.5 or self.merge_route_readback:
+                raise ValueError("Comb-Jellies uses greedy span decisions and does not support merged route readback")
         if self.merge_route_readback and not (self.queue_large and self.router_checkpoint):
             raise ValueError("GRPO V3 requires a router checkpoint and queued 8B execution")
-        validate_large_threshold(self.router_large_threshold)
+        if self.router_type == "grpo":
+            validate_large_threshold(self.router_large_threshold)
+        elif not 0 <= self.router_large_threshold <= 1:
+            raise ValueError("router_large_threshold must be in [0, 1]")
         if self.queue_large and not self.router_checkpoint:
-            raise ValueError("Queued large execution requires the online GRPO router")
+            raise ValueError("Queued large execution requires a router checkpoint")
         if self.router_checkpoint and (
             not self.enabled
             or not self.sync_forward_enabled
             or self.mode != "lazy"
             or self.forced_routes is not None
         ):
-            raise ValueError("GRPO requires enabled lazy dual forward without forced routes")
+            raise ValueError("Checkpoint routing requires enabled lazy dual forward without forced routes")
         if self.mode not in {"disabled", "sync", "lazy"}:
             raise ValueError(f"unsupported dual-model mode: {self.mode}")
         if not 0.0 <= self.p_large <= 1.0:
