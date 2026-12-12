@@ -18,7 +18,6 @@ router to choose which model generates each token or span.
 | R2R | Qwen3-0.6B | Qwen3-8B | [Checkpoint](https://huggingface.co/nics-efc/R2R_router_collections/tree/main/Qwen3-0.6B%2BQwen3-8B) |
 | CITER | Qwen3-0.6B | Qwen3-32B | [Checkpoint registry](https://github.com/meihant/Canary/blob/main/checkpoints/baselines.json) |
 | Co-LLM | Co-LLM Qwen3-0.6B | Qwen3-32B | [Model registry](https://github.com/meihant/Canary/blob/main/checkpoints/baselines.json) |
-| GRPO switch policy | Qwen3-0.6B | Qwen3-8B | [Checkpoint](https://github.com/meihant/vllm-duo/blob/main/grpo_switch_policy_2600.pt) |
 | **Comb-Jellies (ours)** | Qwen3-0.6B | Qwen3-8B | [Checkpoint](https://github.com/meihant/comb_jellies_pub/tree/main/model/qwen3-0.6b-to-8b) |
 | **Canary (ours)** | Qwen3-0.6B | Qwen3-8B | [Checkpoints](https://github.com/meihant/Canary/tree/main/checkpoints) |
 
