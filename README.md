@@ -27,25 +27,24 @@ Qwen3-0.6B and Qwen3-8B.
 
 ## Environment setup
 
-Use Linux, an NVIDIA GPU with enough memory for both models and their KV caches,
-and a driver compatible with CUDA 12.9. Install CUDA-enabled PyTorch before
-installing vLLM.
+Use Linux and an NVIDIA GPU with a CUDA 12.9-compatible driver and enough memory
+for both models. The setup below matches the existing Python 3.12 / PyTorch 2.9.0
+environment and reuses vLLM 0.11.2 precompiled binaries.
 
 ```bash
-conda create -n vllm-duo python=3.12 git git-lfs -y
+conda create -n vllm-duo python=3.12 pip git git-lfs -y
 conda activate vllm-duo
 GIT_LFS_SKIP_SMUDGE=1 git clone --branch main https://github.com/meihant/vllm-duo.git
 cd vllm-duo
 
-python -m pip install --upgrade pip
 python -m pip install torch==2.9.0 torchvision==0.24.0 torchaudio==2.9.0 \
   --index-url https://download.pytorch.org/whl/cu129
-python -m pip install vllm==0.11.2 -r requirements/build.txt 'huggingface-hub[cli]>=0.28,<1'
+python -m pip install vllm==0.11.2 transformers==4.57.6 \
+  -r requirements/build.txt 'huggingface-hub[cli]>=0.28,<1'
 python -m pip download --no-deps vllm==0.11.2 --dest .wheels
 VLLM_USE_PRECOMPILED=1 \
 VLLM_PRECOMPILED_WHEEL_LOCATION="$(find "$PWD/.wheels" -name 'vllm-0.11.2-*.whl' -print -quit)" \
   python -m pip install --no-build-isolation --no-deps -e .
-python -c 'import torch; assert torch.cuda.is_available(); print(torch.__version__, torch.cuda.get_device_name(0))'
 
 huggingface-cli download Qwen/Qwen3-0.6B --local-dir models/Qwen3-0.6B
 huggingface-cli download Qwen/Qwen3-8B --local-dir models/Qwen3-8B
