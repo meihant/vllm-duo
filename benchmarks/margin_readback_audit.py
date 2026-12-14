@@ -39,7 +39,7 @@ def audit_warmup(worker, generate, merged):
             (rid, index), _ = output.dual_deferred[0]
             row = batch.req_id_to_index[rid]
             history, dense_len, small_before = before[rid]
-            plan, _, _ = worker.pending_large[rid, index]
+            plan, _ = worker.pending_large[rid, index]
             state = worker.dual_request_states[rid]
             assert output.sampled_token_ids[row] == []
             assert runner.requests[rid].output_token_ids == history
