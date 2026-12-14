@@ -9,7 +9,6 @@ import torch
 from transformers import AutoConfig, AutoTokenizer
 
 from vllm.logger import init_logger
-from vllm.v1.core.kv_cache_utils import get_kv_cache_configs
 from vllm.v1.core.sched.output import (
     CachedRequestData,
     NewRequestData,
@@ -19,6 +18,7 @@ from vllm.v1.worker.gpu_model_runner import GPUModelRunner
 from vllm.v1.worker.gpu_worker import Worker
 
 from .config import DualModelConfig
+from .kv_cache import build_kv_configs, scheduler_layout
 from .margin_router import MarginRouter
 from .model_runner import DualRuntime
 from .router import LARGE, ROUTE_NAMES, SMALL, DeterministicRouter
@@ -186,34 +186,19 @@ class DualWorker(Worker):
             self.dual_model_config.sync_forward_enabled,
         )
 
+    def get_dual_kv_layout(self):
+        return self._dual_kv_layout
+
     def initialize_from_config(self, kv_cache_config) -> None:
         if self.large_model_runner is None:
+            self._dual_kv_layout = None
             super().initialize_from_config(kv_cache_config)
             return
 
-        small_spec = self.model_runner.get_kv_cache_spec()
-        small_kv_config = get_kv_cache_configs(
-            self.vllm_config,
-            [small_spec],
-            [self.dual_model_config.small_kv_cache_bytes],
-        )[0]
+        small_kv_config, large_kv_config = build_kv_configs(self, kv_cache_config)
+        # Capture the scheduler's layout before the runners add private layers.
+        self._dual_kv_layout = scheduler_layout(small_kv_config, large_kv_config)
         super().initialize_from_config(small_kv_config)
-        large_spec = self.large_model_runner.get_kv_cache_spec()
-        large_kv_config = get_kv_cache_configs(
-            self.large_model_runner.vllm_config,
-            [large_spec],
-            [self.dual_model_config.large_kv_cache_bytes],
-        )[0]
-        small_bytes = sum(t.size for t in small_kv_config.kv_cache_tensors)
-        large_bytes = sum(t.size for t in large_kv_config.kv_cache_tensors)
-        outer_bytes = sum(t.size for t in kv_cache_config.kv_cache_tensors)
-        outer_block_bytes = outer_bytes // kv_cache_config.num_blocks
-        if small_bytes > self.dual_model_config.small_kv_cache_bytes:
-            raise AssertionError("small KV allocation exceeds configured budget")
-        if large_bytes > self.dual_model_config.large_kv_cache_bytes:
-            raise AssertionError("large KV allocation exceeds configured budget")
-        if small_bytes + large_bytes > outer_bytes + outer_block_bytes:
-            raise AssertionError("split KV allocations exceed outer budget")
         self.large_model_runner.initialize_kv_cache(large_kv_config)
         if self.dual_model_config.reuse_packed_history:
             self.large_model_runner.input_batch.reuse_token_ids = True
@@ -222,8 +207,8 @@ class DualWorker(Worker):
             "small_bytes=%d large_bytes=%d",
             small_kv_config.num_blocks,
             large_kv_config.num_blocks,
-            small_bytes,
-            large_bytes,
+            sum(t.size for t in small_kv_config.kv_cache_tensors),
+            sum(t.size for t in large_kv_config.kv_cache_tensors),
         )
 
     def compile_or_warm_up_model(self) -> None:

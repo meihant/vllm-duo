@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from .config import DualModelConfig
@@ -13,7 +14,14 @@ from .config import DualModelConfig
 def load_config(path):
     # Paths use the working directory, exactly as native vLLM arguments do.
     values = json.loads(Path(path).read_text())
-    dual = DualModelConfig.from_additional_config(values.get("additional_config"))
+    additional = values.get("additional_config")
+    dual = DualModelConfig.from_additional_config(additional)
+    if dual.enabled and not (
+        {"small_kv_cache_bytes", "large_kv_cache_bytes", "auto_split_kv_cache"}
+        & additional["dual_model"].keys()
+    ):
+        # An explicit per-runner budget always keeps the manual split.
+        dual = replace(dual, auto_split_kv_cache=True)
     if not dual.enabled or not dual.routes_in_worker:
         raise ValueError("Configuration must enable dual_model and select a router")
     if not values.get("model"):

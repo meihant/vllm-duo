@@ -90,3 +90,70 @@ def test_queue_options_validate_and_round_trip():
                 assert option in str(exc)
             else:
                 raise AssertionError(f"accepted {option}={value}")
+
+
+def test_flushed_history_is_counted_once_across_private_page_boundaries():
+    from unittest.mock import patch
+
+    from vllm.v1.core.sched.scheduler import Scheduler
+
+    s = DualScheduler.__new__(DualScheduler)
+    s.dual_model_config = SimpleNamespace(
+        enabled=True, sync_forward_enabled=True, queue_large=True,
+        mode="lazy", large_prefix_cache=False, routes_in_worker=True,
+    )
+    s.pending_large = {("a", 0): (16, 0)}
+    req = SimpleNamespace(request_id="a", num_tokens=16, num_output_tokens=0)
+    s.requests = {"a": req}
+    s.large_num_computed_tokens = {}
+    s._private_pages = {"a": ([7],)}
+    s._incremental_blocks = True
+    s.block_size = 16
+    s.small_total_blocks = s.large_total_blocks = 5
+    s.small_initial_free_blocks = s.large_initial_free_blocks = 4
+    s.large_batch_gate = Mock()
+    s.kv_cache_manager = Mock()
+    s.large_kv_cache_manager = Mock(num_kv_cache_groups=1)
+    for m in (s.kv_cache_manager, s.large_kv_cache_manager):
+        m.block_pool.get_num_free_blocks.return_value = 2
+    allocate = s.large_kv_cache_manager.allocate_slots
+    allocate.return_value.get_block_ids.return_value = ([8],)
+    flush = SchedulerOutput.make_empty()
+    flush.dual_flush = [("a", 0)]
+    with patch.object(Scheduler, "update_from_output"):
+        s.update_from_output(flush, Mock())
+    assert not s.pending_large
+    assert s.large_num_computed_tokens == {"a": 16}
+
+    small = SchedulerOutput.make_empty()
+    small.num_scheduled_tokens = {"a": 1}
+    small.total_num_scheduled_tokens = 1
+    s._schedule_with_large_batch_gate = Mock(return_value=small)
+    req.num_output_tokens = 1
+    req.all_token_ids = range(17)
+    step = s.schedule().dual_model_metadata["a"]
+    view, suffix = allocate.call_args.args
+    assert (view.num_computed_tokens, suffix) == (16, 1)
+    assert step.large_block_ids == ([7, 8],)
+    assert step.large_delta == 0
+    req.all_token_ids = range(32)
+    assert s.schedule().dual_model_metadata["a"].large_block_ids == ([7, 8],)
+    allocate.assert_called_once()
+
+    s.pending_large = {("a", 1): (16, 2)}
+    with patch.object(Scheduler, "_preempt_request"):
+        s._preempt_request(req, 0)
+    assert not s._private_pages and not s.pending_large
+    assert not s.large_num_computed_tokens
+    s.large_kv_cache_manager.free.assert_called_once_with(req)
+
+
+def test_cancelled_route_does_not_restore_private_progress():
+    s = DualScheduler.__new__(DualScheduler)
+    s.dual_model_config = SimpleNamespace(enabled=False, queue_large=True)
+    s.pending_large = {("cancelled", 0): (5, 1)}
+    s.requests = {}
+    s.large_num_computed_tokens = {}
+    s._schedule_with_large_batch_gate = Mock(return_value=SchedulerOutput.make_empty())
+    s.schedule()
+    assert not s.pending_large and not s.large_num_computed_tokens

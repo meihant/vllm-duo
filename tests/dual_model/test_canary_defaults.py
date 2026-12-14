@@ -44,7 +44,9 @@ def test_canary_example_activates_five_defaults_without_extra_keys():
     assert cfg.merge_route_readback
     assert all(getattr(cfg, k) for k in OPTIONS)
     assert not OPTIONS.intersection(opts["dual_model"])
+    assert cfg.auto_split_kv_cache
     assert cfg == canary(
+        auto_split_kv_cache=True,
         router_source=cfg.router_source,
         router_checkpoint=cfg.router_checkpoint,
         large_model=cfg.large_model,

@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
-
-from transformers import AutoConfig
 from vllm.logger import init_logger
 from vllm.utils.hashing import get_hash_fn_by_name
 from vllm.v1.core.kv_cache_manager import KVCacheManager
@@ -45,52 +42,20 @@ class DualScheduler(Scheduler):
             min_batch_size=self.dual_model_config.large_min_batch_size,
             max_wait_steps=self.dual_model_config.large_max_wait_steps,
         )
-        large_hf_config = AutoConfig.from_pretrained(
-            self.dual_model_config.large_model
-        )
-        head_dim = getattr(
-            large_hf_config,
-            "head_dim",
-            large_hf_config.hidden_size // large_hf_config.num_attention_heads,
-        )
-        large_block_bytes = (
-            large_hf_config.num_hidden_layers
-            * 2
-            * large_hf_config.num_key_value_heads
-            * head_dim
-            * 2  # FP16 bytes.
-            * self.block_size
-        )
-        large_num_blocks = (
-            self.dual_model_config.large_kv_cache_bytes // large_block_bytes
-        )
-        if large_num_blocks <= 0:
-            raise ValueError("large KV byte budget cannot hold one block")
-        large_kv_cache_config = deepcopy(self.kv_cache_config)
-        small_num_blocks = large_kv_cache_config.num_blocks
-        outer_tensor_bytes = sum(
-            tensor.size for tensor in self.kv_cache_config.kv_cache_tensors
-        )
-        if outer_tensor_bytes % small_num_blocks:
-            raise AssertionError("outer KV tensors are not block aligned")
-        small_block_bytes = outer_tensor_bytes // small_num_blocks
-        configured_small_num_blocks = (
-            self.dual_model_config.small_kv_cache_bytes // small_block_bytes
-        )
-        if configured_small_num_blocks <= 0:
-            raise ValueError("small KV byte budget cannot hold one block")
-        small_kv_cache_config = deepcopy(self.kv_cache_config)
-        small_kv_cache_config.num_blocks = configured_small_num_blocks
-        for tensor in small_kv_cache_config.kv_cache_tensors:
-            tensor.size = (
-                tensor.size // small_num_blocks * configured_small_num_blocks
-            )
-
-        large_kv_cache_config.num_blocks = large_num_blocks
-        for tensor in large_kv_cache_config.kv_cache_tensors:
-            if tensor.size % small_num_blocks:
-                raise AssertionError("small KV tensor is not block aligned")
-            tensor.size = tensor.size // small_num_blocks * large_num_blocks
+        if not self.dual_model_config.enabled:
+            return
+        # The worker has already sized both pools. In particular, a private
+        # model can have different page sizes and attention groups.
+        large_kv_cache_config = self.kv_cache_config.large
+        small_kv_cache_config = self.kv_cache_config
+        configured_small_num_blocks = small_kv_cache_config.num_blocks
+        large_num_blocks = large_kv_cache_config.num_blocks
+        small_block_bytes = sum(
+            t.size for t in small_kv_cache_config.kv_cache_tensors
+        ) // configured_small_num_blocks
+        large_block_bytes = sum(
+            t.size for t in large_kv_cache_config.kv_cache_tensors
+        ) // large_num_blocks
         self.large_kv_cache_manager = KVCacheManager(
             kv_cache_config=large_kv_cache_config,
             max_model_len=self.max_model_len,
@@ -109,7 +74,6 @@ class DualScheduler(Scheduler):
             if (len(groups) != 1 or type(groups[0].kv_cache_spec) is not FullAttentionSpec
                     or groups[0].kv_cache_spec.block_size != self.block_size):
                 self._incremental_blocks = False
-        self.kv_cache_config = small_kv_cache_config
         if self.dual_model_config.large_prefix_cache:
             hash_fn = get_hash_fn_by_name(self.vllm_config.cache_config.prefix_caching_hash_algo)
             init_none_hash(hash_fn)
@@ -159,6 +123,7 @@ class DualScheduler(Scheduler):
         if self.dual_model_config.large_prefix_cache:
             self.large_kv_cache_manager.free(request)
         self._private_pages.pop(request.request_id, None)
+        self.large_num_computed_tokens.pop(request.request_id, None)
         return super()._free_request(request)
 
     def _preempt_request(self, request, timestamp):
@@ -237,7 +202,11 @@ class DualScheduler(Scheduler):
                 if sync_large or route == LARGE
                 else 0
             )
-            reservation = history_len if learned else large_delta
+            # allocate_slots adds num_computed_tokens to its argument. Ask
+            # only for the missing suffix, even on a provisional small route.
+            reservation = history_len - large_before if learned else large_delta
+            if reservation < 0:
+                raise RuntimeError("Private KV progress exceeds public history")
             if self.dual_model_config.large_prefix_cache:
                 reservation = 0  # Acquire private pages only once an 8B flush is scheduled.
             # Full-attention private pages remain reserved through small-only
@@ -401,6 +370,11 @@ class DualScheduler(Scheduler):
             if flush:
                 self.graced_head = None
                 for key in flush:
+                    rid, _ = key
+                    # The worker has completed this history. Record the
+                    # boundary before the base scheduler appends the token.
+                    if rid in self.requests:
+                        self.large_num_computed_tokens[rid] = self.requests[rid].num_tokens
                     del self.pending_large[key]
                 for rid, (before, _, _) in getattr(scheduler_output, "dual_cache_pages", {}).items():
                     if before == 0:

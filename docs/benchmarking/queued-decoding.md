@@ -35,6 +35,30 @@ accuracy. Larger graph limits increase capture time and may use more memory.
 Changing batch shapes may change greedy outputs. A longer wait can also
 increase individual request latency.
 
+## KV memory
+
+`kv_cache_memory_bytes` sets the total budget for both runners. The JSON runner
+splits it automatically unless a per-runner budget is specified. For direct
+Python calls, set `auto_split_kv_cache=True` on `DualModelConfig`. To size
+the pools manually, keep that option off and specify `small_kv_cache_bytes`
+and `large_kv_cache_bytes`.
+
+The worker calculates the KV bytes required for one maximum-length request
+on each runner using the loaded cache specs, including attention groups,
+page padding and sliding windows. Each runner receives its share of that
+combined cost. With full attention and identical block sizes, this gives
+both models the same number of pages after rounding down.
+
+| Qwen3 pair | BF16 MiB per 16 tokens, small / large | Total GiB | Small / large GiB | Pages per runner |
+| --- | --- | ---: | --- | ---: |
+| 0.6B → 8B | 1.75 / 2.25 | 56 | 24.5 / 31.5 | 14,336 |
+| 0.6B → 32B | 1.75 / 4 | 23 | 7 / 16 | 4,096 |
+
+Each pool reserves one null block. For example, 4,096 pages leave 4,095
+data pages. Eight requests of 8,192 tokens each need 4,096 data pages,
+so allow extra space for this boundary case. The `DUAL_ALLOCATORS` log
+reports each pool's page count and bytes per page.
+
 ## Canary batch settings
 
 The following settings are starting points for Qwen3-0.6B and Qwen3-8B on

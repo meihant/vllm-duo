@@ -89,6 +89,7 @@ class DualModelConfig:
     queued_wait_rounds: int | None = None
 
     # All additions are keyword-only. Existing positional calls keep their layout.
+    auto_split_kv_cache: bool = field(default=False, kw_only=True)
     incremental_penalty: bool | None = field(default=None, kw_only=True)
     incremental_blocks: bool | None = field(default=None, kw_only=True)
     reuse_packed_history: bool | None = field(default=None, kw_only=True)
@@ -96,6 +97,8 @@ class DualModelConfig:
     overlap_sampling: bool | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
+        if type(self.auto_split_kv_cache) is not bool:
+            raise ValueError("auto_split_kv_cache must be a boolean")
         queued_canary = (
             self.queue_large
             and self.router_type == "canary_native_three_margin"
@@ -246,6 +249,10 @@ class DualModelConfig:
 
     def to_dict(self) -> dict[str, Any]:
         values = asdict(self)
+        if self.auto_split_kv_cache:
+            del values["small_kv_cache_bytes"], values["large_kv_cache_bytes"]
+        else:
+            del values["auto_split_kv_cache"]
         # Preserve the legacy wire format unless an option overrides its default.
         default = (
             self.queue_large and self.merge_route_readback
