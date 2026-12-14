@@ -6,7 +6,9 @@ from copy import deepcopy
 
 from transformers import AutoConfig
 from vllm.logger import init_logger
+from vllm.utils.hashing import get_hash_fn_by_name
 from vllm.v1.core.kv_cache_manager import KVCacheManager
+from vllm.v1.core.kv_cache_utils import get_request_block_hasher, init_none_hash
 from vllm.v1.core.sched.output import SchedulerOutput
 from vllm.v1.core.sched.scheduler import Scheduler
 
@@ -91,7 +93,7 @@ class DualScheduler(Scheduler):
         self.large_kv_cache_manager = KVCacheManager(
             kv_cache_config=large_kv_cache_config,
             max_model_len=self.max_model_len,
-            enable_caching=False,
+            enable_caching=self.dual_model_config.large_prefix_cache,
             use_eagle=False,
             log_stats=False,
             enable_kv_cache_events=False,
@@ -100,6 +102,10 @@ class DualScheduler(Scheduler):
             hash_block_size=self.block_size,
         )
         self.kv_cache_config = small_kv_cache_config
+        if self.dual_model_config.large_prefix_cache:
+            hash_fn = get_hash_fn_by_name(self.vllm_config.cache_config.prefix_caching_hash_algo)
+            init_none_hash(hash_fn)
+            self.prompt_hasher = get_request_block_hasher(self.block_size, hash_fn)
         self.small_total_blocks = configured_small_num_blocks
         self.large_total_blocks = large_num_blocks
         self.dual_cleanup_count = 0
@@ -135,8 +141,19 @@ class DualScheduler(Scheduler):
             self.dual_model_config.enabled,
         )
 
+    def add_request(self, request):
+        if self.dual_model_config.large_prefix_cache and not request.block_hashes:
+            # Hash the prompt once. The public manager stays cache-disabled.
+            request.block_hashes.extend(self.prompt_hasher(request))
+        return super().add_request(request)
+
+    def _free_request(self, request):
+        if self.dual_model_config.large_prefix_cache:
+            self.large_kv_cache_manager.free(request)
+        return super()._free_request(request)
+
     def _preempt_request(self, request, timestamp):
-        if self.dual_model_config.margin_v4:
+        if self.dual_model_config.queue_large:
             rid = request.request_id
             self.large_kv_cache_manager.free(request)
             self.large_num_computed_tokens.pop(rid, None)
@@ -163,6 +180,11 @@ class DualScheduler(Scheduler):
                         return self._schedule_large_flush()
                     self.graced_head = head
         output = self._schedule_with_large_batch_gate()
+        # A waiting prompt may not fit in the remaining small KV pool.
+        # An empty step cannot advance small_round, so force a flush next
+        # time. Return this step intact for cleanup and preemption handling.
+        if self.pending_large and output.total_num_scheduled_tokens == 0:
+            self.draining_large = True
         if not (
             self.dual_model_config.enabled
             and self.dual_model_config.sync_forward_enabled
@@ -192,7 +214,7 @@ class DualScheduler(Scheduler):
             # GRPO decides on this step's small hidden state in the worker.
             # Reserve pages up to the public history; reservation does not
             # imply that the large runner has populated those pages.
-            learned = self.dual_model_config.margin_v4 or bool(self.dual_model_config.router_checkpoint)
+            learned = bool(self.dual_model_config.router_checkpoint) or self.dual_model_config.margin_delta is not None
             route = None if learned else self.dual_router.route(req_id, output_index)
             large_before = self.large_num_computed_tokens.get(req_id, 0)
             large_delta = (
@@ -201,6 +223,8 @@ class DualScheduler(Scheduler):
                 else 0
             )
             reservation = history_len if learned else large_delta
+            if self.dual_model_config.large_prefix_cache:
+                reservation = 0  # Acquire private pages only once an 8B flush is scheduled.
             if reservation:
                 large_view = RequestProgressView(request, large_before)
                 new_large_blocks = self.large_kv_cache_manager.allocate_slots(
@@ -274,6 +298,22 @@ class DualScheduler(Scheduler):
         self.draining_large = len(keys) < len(self.pending_large)
         out.num_common_prefix_blocks = [0] * self.large_kv_cache_manager.num_kv_cache_groups
         out.dual_flush = keys
+        if self.dual_model_config.large_prefix_cache:
+            out.dual_cache_pages = {}
+            manager = self.large_kv_cache_manager
+            for rid, index in keys:
+                req = self.requests[rid]
+                delta, _ = self.pending_large[(rid, index)]
+                before = req.num_tokens - delta
+                blocks, hit = (None, 0) if before else manager.get_computed_blocks(req)
+                assert hit <= req.num_prompt_tokens and hit < delta
+                new = manager.allocate_slots(
+                    RequestProgressView(req, before), delta - hit,
+                    num_new_computed_tokens=hit, new_computed_blocks=blocks, delay_cache_blocks=True,
+                )
+                if new is None:
+                    raise RuntimeError(f"Private prompt-cache pool exhausted for {rid}")
+                out.dual_cache_pages[rid] = (before, hit, manager.get_blocks(rid).get_block_ids())
         out.num_scheduled_tokens = {rid: 1 for rid, _ in keys}
         out.total_num_scheduled_tokens = len(keys)
         return out
@@ -282,8 +322,8 @@ class DualScheduler(Scheduler):
         if (
             self.dual_model_config.mode != "lazy"
             or not self.dual_model_config.sync_forward_enabled
-            or self.dual_model_config.margin_v4
             or self.dual_model_config.router_checkpoint
+            or self.dual_model_config.margin_delta is not None
             or self.dual_model_config.large_min_batch_size == 1
         ):
             return super().schedule()
@@ -336,6 +376,11 @@ class DualScheduler(Scheduler):
                 self.graced_head = None
                 for key in flush:
                     del self.pending_large[key]
+                for rid, (before, _, _) in getattr(scheduler_output, "dual_cache_pages", {}).items():
+                    if before == 0:
+                        # The synchronous runner has now written the entire prompt.
+                        req = self.requests[rid]
+                        self.large_kv_cache_manager.cache_blocks(req, req.num_prompt_tokens)
             elif scheduler_output.total_num_scheduled_tokens:
                 self.small_round += 1
                 for key, delta in model_runner_output.dual_deferred:

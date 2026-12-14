@@ -1,0 +1,11 @@
+{
+  "last": 13938,
+  "count": 4555,
+  "remapped_steps": 2391,
+  "remapped_slots": 68572,
+  "prepare_seconds": 0.21848572697490454,
+  "prefetch_ns": 293288487,
+  "consume_ns": 574067160,
+  "planned": 4555,
+  "boundary": "large>small"
+}

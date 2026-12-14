@@ -1,0 +1,27 @@
+{
+ "label": "mixed_fixed",
+ "left": "F.short.fixed.mix1:0",
+ "right": "F.short.fixed.mix2:0",
+ "equal_batches": 96,
+ "first_plan_or_prefix": null,
+ "commit": {
+  "changed": 0,
+  "pct": null,
+  "first": [],
+  "all": []
+ },
+ "action": {
+  "changed": 0,
+  "pct": null,
+  "first": [],
+  "all": []
+ },
+ "intended": {
+  "changed": 0,
+  "pct": null,
+  "first": [],
+  "all": []
+ },
+ "mismatch_rows": 0,
+ "kv_diff_layers_1based": []
+}

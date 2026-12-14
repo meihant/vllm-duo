@@ -1,0 +1,4 @@
+{"event": "G-capacity", "free_mib": 18409.6875, "extra_mib": 8192, "reserve_mib": 10217.6875}
+{"event": "expand", "extra": [], "restore": "R256"}
+{"event": "selection", "best": "C", "repeat": ["P", "A", "C", "G", "P+", "F", "P8"], "screen": {"C": 1620.235008932458, "D0": 1562.2256718356682, "D": 1586.3610954842316, "E": 1592.5915284215487, "R256": 1594.5283206555628}}
+{"event": "long_profile", "candidate": "R256"}

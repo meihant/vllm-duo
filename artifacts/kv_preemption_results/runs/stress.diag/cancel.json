@@ -1,0 +1,42 @@
+{
+  "cancelled": {
+    "rid": "cancel-3",
+    "step": 4,
+    "index": 4,
+    "before": [
+      434,
+      464
+    ],
+    "after": [
+      449,
+      464
+    ],
+    "pending_after_abort": [
+      true,
+      true
+    ]
+  },
+  "normal": {
+    "cancel-4": 96,
+    "cancel-5": 96,
+    "cancel-2": 96,
+    "cancel-0": 96,
+    "cancel-1": 96
+  },
+  "final": {
+    "free": {
+      "small": 529,
+      "large": 559
+    },
+    "runner_refs": {
+      "small": 0,
+      "large": 0
+    },
+    "pending": [
+      0,
+      0
+    ],
+    "scheduler": 0,
+    "worker": 0
+  }
+}

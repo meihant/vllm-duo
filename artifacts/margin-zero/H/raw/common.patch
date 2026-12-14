@@ -1,0 +1,12 @@
+diff --git a/benchmarks/benchmark_margin_zero.py b/benchmarks/benchmark_margin_zero.py
+index 5d00161..6e96be1 100644
+--- a/benchmarks/benchmark_margin_zero.py
++++ b/benchmarks/benchmark_margin_zero.py
+@@ -167,6 +167,7 @@ def run(group, out, diagnostic=None):
+     return dict(group=group, diagnostic=diagnostic, details=details,commit=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
+                 **sizes, **stats, seconds=elapsed, tokens=total,tok_s=total/elapsed,
+                 large_commits=worker.grpo_router.committed[1] if c else 0,
++                request_token_sha256=[hashlib.sha256(json.dumps(t).encode()).hexdigest() for t in tokens],
+                 lengths=[len(t) for t in tokens], token_digest=hashlib.sha256(json.dumps(tokens).encode()).hexdigest(),
+                 input_sha256=hashlib.sha256(json.dumps(ids).encode()).hexdigest())
+ 

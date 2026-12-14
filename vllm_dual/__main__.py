@@ -1,4 +1,4 @@
-"""Generate text or benchmark the single-GPU Qwen3 GRPO router."""
+"""Run or serve dual-model inference, or use the legacy GRPO benchmarks."""
 import argparse
 import os
 import sys
@@ -12,8 +12,13 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] in {"run", "serve"}:
+        from .configured import main as configured_main
+        return configured_main()
     parser = argparse.ArgumentParser(prog="python -m vllm_dual", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("run", help="Generate using a router configuration file")
+    commands.add_parser("serve", help="Start an OpenAI-compatible server using a configuration file")
     common = argparse.ArgumentParser(add_help=False)
     add_grpo_threshold_args(common)
     common.set_defaults(router_large_threshold=None)
@@ -32,6 +37,7 @@ def main():
     generate.add_argument("--max-tokens", type=int, default=32, help="Output token limit per prompt")
     benchmark = commands.add_parser("benchmark", parents=[common], help="Measure online GRPO throughput")
     benchmark.add_argument("--batch", type=int, help="Active concurrency for a fixed-request run")
+    benchmark.add_argument("--output-tokens", type=int, help="Fixed output length with --batch (default: 32)")
     benchmark.add_argument("--workload", choices=("synthetic", "gsm8k", "check"),
                            help="Fixed-request workload (default with --batch: synthetic)")
     args = parser.parse_args()
@@ -48,6 +54,8 @@ def main():
             parser.error("--workload requires --batch")
         if args.batch is not None and args.batch < 1:
             parser.error("--batch must be positive")
+        if args.output_tokens is not None and (args.batch is None or args.output_tokens < 1):
+            parser.error("--output-tokens requires --batch and a positive length")
         if args.workload == "gsm8k" and args.batch != 96:
             parser.error("--workload gsm8k requires --batch 96")
     checkpoint = args.checkpoint or args.models / "grpo_switch_policy_2600.pt"
@@ -72,6 +80,8 @@ def main():
                  "--questions", REPO / "artifacts/grpo-v100/questions.json"]
         if args.batch is not None:
             flags.extend(["--batch", str(args.batch), "--workload", args.workload or "synthetic"])
+        if args.output_tokens is not None:
+            flags.extend(["--output-tokens", str(args.output_tokens)])
     if args.variant in ("v2", "v3"):
         flags.append("--queue-large")
     if args.variant == "v3":

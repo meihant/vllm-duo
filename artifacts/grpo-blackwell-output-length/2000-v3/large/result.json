@@ -1,0 +1,116 @@
+{
+  "batch": 256,
+  "workload": "synthetic",
+  "requests": 1024,
+  "input_sha256": "4e01c7dd33c5c2304caad94cb13b731e5e63747cbee3aae6f0e497595c4d4ede",
+  "output_tokens": 2000,
+  "total_output_tokens": 2048000,
+  "large_prefix_cache": false,
+  "shared_prompt_prefix": false,
+  "hit_audit": {},
+  "mode": "large",
+  "queue_large": false,
+  "router_large_threshold": 0.6475,
+  "small_kv_bytes": 0,
+  "large_kv_bytes": 68719214592,
+  "kv_budget_gib": 64,
+  "restart_audit": {},
+  "max_model_len": 2128,
+  "public_token_budget": 8192,
+  "runs": [
+    {
+      "rep": 0,
+      "output_sha256": "685630f32edd8134442c9e51d59a66abd44be660c0e7f412d5595cb95e05f96b",
+      "large_calls": 9147,
+      "large_outputs": 2048000,
+      "large_history_tokens": 393644,
+      "peak_decode_rows": 256,
+      "peak_active_decode": 256,
+      "hit_positions": 0,
+      "preemptions": 152,
+      "resumptions": 152,
+      "late_rounds": 4947,
+      "late_resident_sum": 973191,
+      "first": {
+        "calls": 1024,
+        "positions": 131072
+      },
+      "later_one": {
+        "calls": 2046824,
+        "positions": 2046824
+      },
+      "later_multi": {
+        "calls": 152,
+        "positions": 263748
+      },
+      "late_mean_resident": 196.72346876895088,
+      "large_positions": 2441644,
+      "large_route_fraction": 1.0,
+      "seconds": 417.66171797481366,
+      "tok_s": 4903.489862395052
+    },
+    {
+      "rep": 1,
+      "output_sha256": "685630f32edd8134442c9e51d59a66abd44be660c0e7f412d5595cb95e05f96b",
+      "large_calls": 9147,
+      "large_outputs": 2048000,
+      "large_history_tokens": 393644,
+      "peak_decode_rows": 256,
+      "peak_active_decode": 256,
+      "hit_positions": 0,
+      "preemptions": 152,
+      "resumptions": 152,
+      "late_rounds": 4947,
+      "late_resident_sum": 973191,
+      "first": {
+        "calls": 1024,
+        "positions": 131072
+      },
+      "later_one": {
+        "calls": 2046824,
+        "positions": 2046824
+      },
+      "later_multi": {
+        "calls": 152,
+        "positions": 263748
+      },
+      "late_mean_resident": 196.72346876895088,
+      "large_positions": 2441644,
+      "large_route_fraction": 1.0,
+      "seconds": 418.03718629921786,
+      "tok_s": 4899.085696491379
+    },
+    {
+      "rep": 2,
+      "output_sha256": "685630f32edd8134442c9e51d59a66abd44be660c0e7f412d5595cb95e05f96b",
+      "large_calls": 9147,
+      "large_outputs": 2048000,
+      "large_history_tokens": 393644,
+      "peak_decode_rows": 256,
+      "peak_active_decode": 256,
+      "hit_positions": 0,
+      "preemptions": 152,
+      "resumptions": 152,
+      "late_rounds": 4947,
+      "late_resident_sum": 973191,
+      "first": {
+        "calls": 1024,
+        "positions": 131072
+      },
+      "later_one": {
+        "calls": 2046824,
+        "positions": 2046824
+      },
+      "later_multi": {
+        "calls": 152,
+        "positions": 263748
+      },
+      "late_mean_resident": 196.72346876895088,
+      "large_positions": 2441644,
+      "large_route_fraction": 1.0,
+      "seconds": 417.7549600531347,
+      "tok_s": 4902.395413185549
+    }
+  ],
+  "median_tok_s": 4902.395413185549
+}

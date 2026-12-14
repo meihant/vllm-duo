@@ -1,0 +1,17 @@
+{
+  "model": "./models/Qwen3-0.6B",
+  "additional_config": {
+    "dual_model": {
+      "enabled": true,
+      "large_model": "./models/Qwen3-8B",
+      "mode": "lazy",
+      "sync_forward_enabled": true,
+      "router_type": "comb_jellies",
+      "router_source": "./routers/comb_jellies",
+      "router_checkpoint": "./checkpoints/comb_jellies.pt",
+      "queue_large": true,
+      "large_min_batch_size": 4,
+      "large_max_wait_steps": 4
+    }
+  }
+}

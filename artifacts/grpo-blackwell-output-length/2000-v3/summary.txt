@@ -1,0 +1,5 @@
+v2 tok/s median 4201.4 range 4191.55 4220.21 large route % 14.265 preemptions [1078, 1078, 1078]
+v3 tok/s median 4575.02 range 4572.94 4578.29 large route % 14.265 preemptions [1078, 1078, 1078]
+large tok/s median 4902.4 range 4899.09 4903.49 large route % 100.0 preemptions [152, 152, 152]
+V3 / V2: 1.0889x (+8.89%)
+V3 / native 8B: 0.9332x (-6.68%)

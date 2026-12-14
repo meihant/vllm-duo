@@ -1,0 +1,71 @@
+{
+  "total_ms": 10758.009553,
+  "kernels": 112924,
+  "dropped": 0,
+  "kernel_pct": 92.65066240083864,
+  "gap_pct": 7.349337599161361,
+  "gap_gt100us_pct": 6.78791061118144,
+  "gap_gt1ms_pct": 4.422158491831189,
+  "n_gap_gt1ms": 244,
+  "max_gap_ms": 2.960562,
+  "stage_pct": {
+    "marker": 0.008885816612176418,
+    "large": 88.22068899681707,
+    "sampling": 4.421087587409396
+  },
+  "stage_ms": {
+    "marker": 0.955937,
+    "large": 9490.79015,
+    "sampling": 475.621025
+  },
+  "tps": 4645.469011139109,
+  "tokens": 49976,
+  "small": null,
+  "large": null,
+  "top_kernels": {
+    "large": [
+      [
+        "kernel_unified_attention_2d",
+        5805.841934
+      ],
+      [
+        "_ZN7cutlass7Kernel2I67cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x256_32x4_tn_align8EEvNT_6ParamsE",
+        1663.220349
+      ],
+      [
+        "_ZN7cutlass7Kernel2I68cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x128_32x4_tn_align8EEvNT_6ParamsE",
+        1603.365135
+      ],
+      [
+        "_ZN7cutlass7Kernel2I68cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8EEvNT_6ParamsE",
+        233.720128
+      ],
+      [
+        "_ZN8cublasLt19splitKreduce_kernelILi32ELi16Ei13__nv_bfloat16S1_fS1_Lb0ES1_S1_S1_Lb1ELb0ELb0EEEvNS_18cublasSplitKParamsIT4_EEPKT2_PKT8_PT7_PT3_PKS3_SG_PKT9_S7_PS",
+        50.630217
+      ]
+    ],
+    "sampling": [
+      [
+        "_ZN2at6native29vectorized_elementwise_kernelILi4ENS0_15CUDAFunctor_addIfEESt5arrayIPcLm3EEEEviT0_T1_",
+        121.53493
+      ],
+      [
+        "_ZN2at6native18elementwise_kernelILi128ELi4EZNS0_22gpu_kernel_impl_nocastIZNS0_21compare_scalar_kernelIlEEvRNS_18TensorIteratorBaseENS0_50_GLOBAL__N__e50ef81d_1",
+        110.181806
+      ],
+      [
+        "_ZN2at6native18elementwise_kernelILi128ELi4EZNS0_15gpu_kernel_implINS0_13BinaryFunctorIfffNS0_15binary_internal10MulFunctorIfEEEEEEvRNS_18TensorIteratorBaseERKT",
+        85.379084
+      ],
+      [
+        "_ZN2at6native29vectorized_elementwise_kernelILi2ENS0_11FillFunctorIlEESt5arrayIPcLm1EEEEviT0_T1_",
+        65.594409
+      ],
+      [
+        "_ZN4vllm33apply_repetition_penalties_kernelIfEEvPT_PKbS4_PKS1_iii",
+        41.22631
+      ]
+    ]
+  }
+}

@@ -56,28 +56,60 @@ class DualModelConfig:
     large_kv_cache_bytes: int = 1440 << 20
     trace_path: str | None = "artifacts/traces/dual.jsonl"
     router_checkpoint: str | None = None
+    router_type: str = "grpo"
+    router_source: str | None = None
     router_large_threshold: float = DEFAULT_LARGE_THRESHOLD
     queue_large: bool = False
     merge_route_readback: bool = False
+    large_prefix_cache: bool = False
+    margin_delta: float | None = None
+    force_margin_small: bool = False
+    merge_margin_readback: bool = False
 
     margin_v4: bool = False
 
     def __post_init__(self) -> None:
+        # Keep the original V4 CLI, grace round and deferred history. Route
+        # its fixed policy through the same fused path as phase 2.
+        if self.margin_v4:
+            if self.margin_delta not in (None, 0.2) or self.force_margin_small:
+                raise ValueError("Margin V4 requires a fixed delta of 0.2")
+            object.__setattr__(self, "margin_delta", 0.2)
+            object.__setattr__(self, "merge_margin_readback", True)
+        if self.router_type not in {"grpo", "comb_jellies", "canary_native_three_margin"}:
+            raise ValueError(f"Unsupported router_type: {self.router_type}")
+        if self.router_type != "grpo" and not (self.router_checkpoint and self.router_source):
+            raise ValueError("This router requires router_checkpoint and router_source")
+        if self.router_type == "comb_jellies":
+            if self.router_large_threshold != 0.5 or self.merge_route_readback:
+                raise ValueError("Comb-Jellies uses greedy span decisions and does not support merged route readback")
         if self.merge_route_readback and not (self.queue_large and self.router_checkpoint):
             raise ValueError("GRPO V3 requires a router checkpoint and queued 8B execution")
-        validate_large_threshold(self.router_large_threshold)
-        if self.margin_v4 and (not self.enabled or not self.sync_forward_enabled or self.mode != "lazy"
-                               or not self.queue_large or self.router_checkpoint or self.forced_routes is not None):
-            raise ValueError("Margin V4 requires queued lazy dual forward")
-        if self.queue_large and not (self.router_checkpoint or self.margin_v4):
-            raise ValueError("Queued large execution requires the online GRPO router")
+        if self.router_type == "grpo":
+            validate_large_threshold(self.router_large_threshold)
+        elif not 0 <= self.router_large_threshold <= 1:
+            raise ValueError("router_large_threshold must be in [0, 1]")
+        if self.large_prefix_cache and not self.queue_large:
+            raise ValueError("Private prompt caching requires queued 8B execution")
+        if self.merge_margin_readback and (self.margin_delta is None or self.force_margin_small):
+            raise ValueError("Merged readback requires real margin decisions")
+        if self.force_margin_small and self.margin_delta is None:
+            raise ValueError("force_margin_small requires a margin router")
+        if self.margin_delta is not None and (
+            not 0 <= self.margin_delta <= 1 or self.router_checkpoint or
+            not self.queue_large or not self.enabled or not self.sync_forward_enabled or
+            self.mode != "lazy" or self.forced_routes is not None
+        ):
+            raise ValueError("Margin routing requires queued lazy execution and delta in [0,1]")
+        if self.queue_large and not self.router_checkpoint and self.margin_delta is None:
+            raise ValueError("Queued large execution requires a router checkpoint or margin_delta")
         if self.router_checkpoint and (
             not self.enabled
             or not self.sync_forward_enabled
             or self.mode != "lazy"
             or self.forced_routes is not None
         ):
-            raise ValueError("GRPO requires enabled lazy dual forward without forced routes")
+            raise ValueError("Checkpoint routing requires enabled lazy dual forward without forced routes")
         if self.mode not in {"disabled", "sync", "lazy"}:
             raise ValueError(f"unsupported dual-model mode: {self.mode}")
         if not 0.0 <= self.p_large <= 1.0:

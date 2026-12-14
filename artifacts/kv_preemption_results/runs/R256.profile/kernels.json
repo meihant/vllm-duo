@@ -1,0 +1,119 @@
+{
+  "total_ms": 14765.599749,
+  "kernels": 203000,
+  "dropped": 0,
+  "kernel_pct": 76.75503151009868,
+  "gap_pct": 23.244968489901332,
+  "gap_gt100us_pct": 22.390335016523142,
+  "gap_gt1ms_pct": 18.63572028753087,
+  "n_gap_gt1ms": 823,
+  "max_gap_ms": 19.138734,
+  "stage_pct": {
+    "marker": 0.016571531408100883,
+    "large": 36.55994734901032,
+    "sampling": 3.7258303919368956,
+    "small": 35.798006602190206,
+    "router": 0.6546756355531496
+  },
+  "stage_ms": {
+    "marker": 2.446886,
+    "large": 5398.295494,
+    "sampling": 550.141203,
+    "small": 5285.790373,
+    "router": 96.666784
+  },
+  "tps": 3385.436477335466,
+  "tokens": 49988,
+  "small": null,
+  "large": null,
+  "top_kernels": {
+    "large": [
+      [
+        "kernel_unified_attention_2d",
+        1814.793638
+      ],
+      [
+        "_ZN7cutlass7Kernel2I68cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8EEvNT_6ParamsE",
+        1423.728934
+      ],
+      [
+        "_ZN7cutlass7Kernel2I68cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x256_32x3_tn_align8EEvNT_6ParamsE",
+        768.27889
+      ],
+      [
+        "_ZN7cutlass7Kernel2I67cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x256_32x4_tn_align8EEvNT_6ParamsE",
+        738.23356
+      ],
+      [
+        "_ZN7cutlass7Kernel2I67cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_32x1_tn_align8EEvNT_6ParamsE",
+        274.71791
+      ]
+    ],
+    "sampling": [
+      [
+        "_ZN2at6native29vectorized_elementwise_kernelILi4ENS0_15CUDAFunctor_addIfEESt5arrayIPcLm3EEEEviT0_T1_",
+        135.033684
+      ],
+      [
+        "_ZN2at6native18elementwise_kernelILi128ELi4EZNS0_22gpu_kernel_impl_nocastIZNS0_21compare_scalar_kernelIlEEvRNS_18TensorIteratorBaseENS0_50_GLOBAL__N__e50ef81d_1",
+        123.616148
+      ],
+      [
+        "_ZN2at6native18elementwise_kernelILi128ELi4EZNS0_15gpu_kernel_implINS0_13BinaryFunctorIfffNS0_15binary_internal10MulFunctorIfEEEEEEvRNS_18TensorIteratorBaseERKT",
+        109.132366
+      ],
+      [
+        "_ZN2at6native29vectorized_elementwise_kernelILi2ENS0_11FillFunctorIlEESt5arrayIPcLm1EEEEviT0_T1_",
+        77.003241
+      ],
+      [
+        "_ZN4vllm33apply_repetition_penalties_kernelIfEEvPT_PKbS4_PKS1_iii",
+        48.972203
+      ]
+    ],
+    "small": [
+      [
+        "kernel_unified_attention_2d",
+        4633.157045
+      ],
+      [
+        "_ZN7cutlass7Kernel2I68cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x128_32x4_tn_align8EEvNT_6ParamsE",
+        221.081861
+      ],
+      [
+        "_ZN7cutlass7Kernel2I68cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_128x2_tn_align8EEvNT_6ParamsE",
+        121.37632
+      ],
+      [
+        "_ZN7cutlass7Kernel2I68cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8EEvNT_6ParamsE",
+        81.093103
+      ],
+      [
+        "_ZN7cutlass7Kernel2I67cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x64_32x6_tn_align8EEvNT_6ParamsE",
+        52.450365
+      ]
+    ],
+    "router": [
+      [
+        "_ZN2at6native6mbtopk10gatherTopKIN3c108BFloat16EjLi2EEEvNS_4cuda6detail10TensorInfoIKT_T0_EESA_SA_bjSA_NS7_IS8_SA_EESA_NS7_IlSA_EESA_jjPS8_PjSF_j",
+        21.772359
+      ],
+      [
+        "_ZN7cutlass7Kernel2I41cutlass_80_simt_sgemm_64x64_8x5_tn_align1EEvNT_6ParamsE",
+        16.740628
+      ],
+      [
+        "_ZN2at6native6mbtopk18radixFindKthValuesIN3c108BFloat16EjjLi2EEEvNS_4cuda6detail10TensorInfoIKT_T0_EEjPjjSA_iijT1_PSD_Ps",
+        16.666868
+      ],
+      [
+        "_ZN2at6native13reduce_kernelILi512ELi1ENS0_8ReduceOpIN3c108BFloat16ENS0_9ArgMaxOpsIfEEjlLi4ELi4EEEEEvT1_",
+        11.776325
+      ],
+      [
+        "_Z18sgemm_largek_lds64ILb1ELb0ELi5ELi5ELi4ELi4ELi4ELi34EEvPfPKfS2_iiiiiiS2_S2_ffiiPiS3_",
+        7.958593
+      ]
+    ]
+  }
+}

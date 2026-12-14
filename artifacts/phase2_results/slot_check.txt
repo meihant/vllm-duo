@@ -1,0 +1,9 @@
+[rank0]:     return func(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/root/autodl-tmp/vllm-dual-model/vllm/v1/worker/gpu_model_runner.py", line 2901, in execute_model
+[rank0]:     ) = self._prepare_inputs(
+[rank0]:         ^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/root/autodl-tmp/canary-src/phase2/code/oracle.py", line 63, in consume
+[rank0]:     assert np.array_equal(tab.block_table.np[table]*16+pos%16,slots)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]: AssertionError

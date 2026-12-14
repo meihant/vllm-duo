@@ -1,0 +1,26 @@
+{
+ "label": "warm",
+ "left": "F.short.same1:0",
+ "right": "F.short.same1:1",
+ "equal_batches": 96,
+ "first_plan_or_prefix": null,
+ "commit": {
+  "changed": 0,
+  "pct": null,
+  "first": [],
+  "all": []
+ },
+ "action": {
+  "changed": 0,
+  "pct": null,
+  "first": [],
+  "all": []
+ },
+ "intended": {
+  "changed": 0,
+  "pct": null,
+  "first": [],
+  "all": []
+ },
+ "mismatch_rows": 0
+}

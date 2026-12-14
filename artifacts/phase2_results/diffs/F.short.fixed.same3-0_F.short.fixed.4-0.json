@@ -1,0 +1,261 @@
+{
+ "a": "F.short.fixed.same3:0",
+ "b": "F.short.fixed.4:0",
+ "counts": {
+  "small": 13781,
+  "large": 3014,
+  "raw": 2100,
+  "sample": 56
+ },
+ "first": {
+  "raw": {
+   "model": "large",
+   "steps": [
+    6,
+    6
+   ],
+   "shapes": [
+    [
+     "NONE",
+     5016,
+     null
+    ],
+    [
+     "NONE",
+     5016,
+     null
+    ]
+   ],
+   "indices": [
+    1,
+    1
+   ],
+   "pair": [
+    {
+     "i": 8,
+     "id": 11309,
+     "idx": 5,
+     "prefix": "41fb38920e717855db940af518ada868062ebb42328c15a196b805fe24dd1fbf",
+     "kv": [
+      135,
+      0
+     ],
+     "pos": [
+      0,
+      135
+     ],
+     "slots": "d538b1620b36a3163c6a691bbd1701c258ab48a53e8715bf257c60f7424195d3",
+     "pages": "cf0c0a1d2c9616a6251cecb16aed662f4aff401965778478d98170abffd5883d",
+     "lastslot": 76950,
+     "raw": [
+      [
+       773,
+       1077
+      ],
+      [
+       32.75,
+       32.25
+      ]
+     ],
+     "sample": 773,
+     "commit": 773
+    },
+    {
+     "i": 8,
+     "id": 11309,
+     "idx": 5,
+     "prefix": "41fb38920e717855db940af518ada868062ebb42328c15a196b805fe24dd1fbf",
+     "kv": [
+      135,
+      0
+     ],
+     "pos": [
+      0,
+      135
+     ],
+     "slots": "d538b1620b36a3163c6a691bbd1701c258ab48a53e8715bf257c60f7424195d3",
+     "pages": "cf0c0a1d2c9616a6251cecb16aed662f4aff401965778478d98170abffd5883d",
+     "lastslot": 76950,
+     "raw": [
+      [
+       773,
+       1077
+      ],
+      [
+       32.5,
+       32.25
+      ]
+     ],
+     "sample": 773,
+     "commit": 773
+    }
+   ]
+  },
+  "numeric": {
+   "model": "large",
+   "steps": [
+    6,
+    6
+   ],
+   "shapes": [
+    [
+     "NONE",
+     5016,
+     null
+    ],
+    [
+     "NONE",
+     5016,
+     null
+    ]
+   ],
+   "indices": [
+    1,
+    1
+   ],
+   "pair": [
+    {
+     "i": 8,
+     "id": 11309,
+     "idx": 5,
+     "prefix": "41fb38920e717855db940af518ada868062ebb42328c15a196b805fe24dd1fbf",
+     "kv": [
+      135,
+      0
+     ],
+     "pos": [
+      0,
+      135
+     ],
+     "slots": "d538b1620b36a3163c6a691bbd1701c258ab48a53e8715bf257c60f7424195d3",
+     "pages": "cf0c0a1d2c9616a6251cecb16aed662f4aff401965778478d98170abffd5883d",
+     "lastslot": 76950,
+     "raw": [
+      [
+       773,
+       1077
+      ],
+      [
+       32.75,
+       32.25
+      ]
+     ],
+     "sample": 773,
+     "commit": 773
+    },
+    {
+     "i": 8,
+     "id": 11309,
+     "idx": 5,
+     "prefix": "41fb38920e717855db940af518ada868062ebb42328c15a196b805fe24dd1fbf",
+     "kv": [
+      135,
+      0
+     ],
+     "pos": [
+      0,
+      135
+     ],
+     "slots": "d538b1620b36a3163c6a691bbd1701c258ab48a53e8715bf257c60f7424195d3",
+     "pages": "cf0c0a1d2c9616a6251cecb16aed662f4aff401965778478d98170abffd5883d",
+     "lastslot": 76950,
+     "raw": [
+      [
+       773,
+       1077
+      ],
+      [
+       32.5,
+       32.25
+      ]
+     ],
+     "sample": 773,
+     "commit": 773
+    }
+   ]
+  },
+  "sample": {
+   "model": "large",
+   "steps": [
+    10,
+    10
+   ],
+   "shapes": [
+    [
+     "NONE",
+     3693,
+     null
+    ],
+    [
+     "NONE",
+     3693,
+     null
+    ]
+   ],
+   "indices": [
+    15,
+    15
+   ],
+   "pair": [
+    {
+     "i": 132,
+     "id": 3716,
+     "idx": 7,
+     "prefix": "f59a01e227da7a401d3aad12ef26b82b872fa7fd161a5bee6615a2846284a5ec",
+     "kv": [
+      180,
+      0
+     ],
+     "pos": [
+      0,
+      180
+     ],
+     "slots": "370f9ca96db6be67e842d3f645e471ea7dc0fbf8b7bf3b87647fc69945acfcfc",
+     "pages": "6d53a13c5aa0a3477d605e38e04c33a3270877c749e7abc340d26e3a4c02e971",
+     "lastslot": 134211,
+     "raw": [
+      [
+       21403,
+       1430
+      ],
+      [
+       30.25,
+       30.0
+      ]
+     ],
+     "sample": 21403,
+     "commit": 1430
+    },
+    {
+     "i": 132,
+     "id": 3716,
+     "idx": 7,
+     "prefix": "f59a01e227da7a401d3aad12ef26b82b872fa7fd161a5bee6615a2846284a5ec",
+     "kv": [
+      180,
+      0
+     ],
+     "pos": [
+      0,
+      180
+     ],
+     "slots": "370f9ca96db6be67e842d3f645e471ea7dc0fbf8b7bf3b87647fc69945acfcfc",
+     "pages": "6d53a13c5aa0a3477d605e38e04c33a3270877c749e7abc340d26e3a4c02e971",
+     "lastslot": 134211,
+     "raw": [
+      [
+       1430,
+       21403
+      ],
+      [
+       30.0,
+       29.875
+      ]
+     ],
+     "sample": 1430,
+     "commit": 1430
+    }
+   ]
+  }
+ }
+}

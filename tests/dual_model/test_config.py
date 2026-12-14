@@ -57,3 +57,17 @@ def test_margin_v4_requires_queued_lazy_routing():
                      {"mode": "sync"}, {"forced_routes": [0]}):
         with pytest.raises(ValueError):
             DualModelConfig(**{**cfg.to_dict(), **override})
+
+
+def test_margin_and_checkpoint_routing_are_mutually_exclusive():
+    base = dict(enabled=True, mode="lazy", sync_forward_enabled=True, queue_large=True)
+    margin = DualModelConfig(**base, margin_delta=0.0, merge_margin_readback=True)
+    assert DualModelConfig.from_additional_config({"dual_model": margin.to_dict()}) == margin
+    with pytest.raises(ValueError, match="checkpoint or margin_delta"):
+        DualModelConfig(**base)
+    for router in ("grpo", "canary_native_three_margin", "comb_jellies"):
+        checkpoint = dict(router_type=router, router_checkpoint="router.pt",
+                          router_source="source")
+        DualModelConfig(**base, **checkpoint)
+        with pytest.raises(ValueError, match="Margin routing"):
+            DualModelConfig(**base, **checkpoint, margin_delta=0.2)
