@@ -61,6 +61,10 @@ class DualModelConfig:
     router_large_threshold: float = DEFAULT_LARGE_THRESHOLD
     queue_large: bool = False
     merge_route_readback: bool = False
+    large_prefix_cache: bool = False
+    margin_delta: float | None = None
+    force_margin_small: bool = False
+    merge_margin_readback: bool = False
 
     def __post_init__(self) -> None:
         if self.router_type not in {"grpo", "comb_jellies", "canary_native_three_margin"}:
@@ -76,8 +80,20 @@ class DualModelConfig:
             validate_large_threshold(self.router_large_threshold)
         elif not 0 <= self.router_large_threshold <= 1:
             raise ValueError("router_large_threshold must be in [0, 1]")
-        if self.queue_large and not self.router_checkpoint:
-            raise ValueError("Queued large execution requires a router checkpoint")
+        if self.large_prefix_cache and not self.queue_large:
+            raise ValueError("Private prompt caching requires queued 8B execution")
+        if self.merge_margin_readback and (self.margin_delta is None or self.force_margin_small):
+            raise ValueError("Merged readback requires real margin decisions")
+        if self.force_margin_small and self.margin_delta is None:
+            raise ValueError("force_margin_small requires a margin router")
+        if self.margin_delta is not None and (
+            not 0 <= self.margin_delta <= 1 or self.router_checkpoint or
+            not self.queue_large or not self.enabled or not self.sync_forward_enabled or
+            self.mode != "lazy" or self.forced_routes is not None
+        ):
+            raise ValueError("Margin routing requires queued lazy execution and delta in [0,1]")
+        if self.queue_large and not self.router_checkpoint and self.margin_delta is None:
+            raise ValueError("Queued large execution requires a router checkpoint or margin_delta")
         if self.router_checkpoint and (
             not self.enabled
             or not self.sync_forward_enabled

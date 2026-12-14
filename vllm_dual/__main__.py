@@ -36,6 +36,7 @@ def main():
     generate.add_argument("--max-tokens", type=int, default=32, help="Output token limit per prompt")
     benchmark = commands.add_parser("benchmark", parents=[common], help="Measure online GRPO throughput")
     benchmark.add_argument("--batch", type=int, help="Active concurrency for a fixed-request run")
+    benchmark.add_argument("--output-tokens", type=int, help="Fixed output length with --batch (default: 32)")
     benchmark.add_argument("--workload", choices=("synthetic", "gsm8k", "check"),
                            help="Fixed-request workload (default with --batch: synthetic)")
     args = parser.parse_args()
@@ -44,6 +45,8 @@ def main():
             parser.error("--workload requires --batch")
         if args.batch is not None and args.batch < 1:
             parser.error("--batch must be positive")
+        if args.output_tokens is not None and (args.batch is None or args.output_tokens < 1):
+            parser.error("--output-tokens requires --batch and a positive length")
         if args.workload == "gsm8k" and args.batch != 96:
             parser.error("--workload gsm8k requires --batch 96")
     checkpoint = args.checkpoint or args.models / "grpo_switch_policy_2600.pt"
@@ -68,6 +71,8 @@ def main():
                  "--questions", REPO / "artifacts/grpo-v100/questions.json"]
         if args.batch is not None:
             flags.extend(["--batch", str(args.batch), "--workload", args.workload or "synthetic"])
+        if args.output_tokens is not None:
+            flags.extend(["--output-tokens", str(args.output_tokens)])
     if args.variant in ("v2", "v3"):
         flags.append("--queue-large")
     if args.variant == "v3":

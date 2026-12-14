@@ -46,3 +46,17 @@ def test_grpo_threshold_cli():
             parser.parse_args(["--router-thresholds", value])
     with pytest.raises(ValueError, match="router_large_threshold"):
         DualModelConfig(router_large_threshold=float("nan"))
+
+
+def test_margin_and_checkpoint_routing_are_mutually_exclusive():
+    base = dict(enabled=True, mode="lazy", sync_forward_enabled=True, queue_large=True)
+    margin = DualModelConfig(**base, margin_delta=0.0, merge_margin_readback=True)
+    assert DualModelConfig.from_additional_config({"dual_model": margin.to_dict()}) == margin
+    with pytest.raises(ValueError, match="checkpoint or margin_delta"):
+        DualModelConfig(**base)
+    for router in ("grpo", "canary_native_three_margin", "comb_jellies"):
+        checkpoint = dict(router_type=router, router_checkpoint="router.pt",
+                          router_source="source")
+        DualModelConfig(**base, **checkpoint)
+        with pytest.raises(ValueError, match="Margin routing"):
+            DualModelConfig(**base, **checkpoint, margin_delta=0.2)

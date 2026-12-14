@@ -18,6 +18,7 @@ from vllm.v1.worker.gpu_model_runner import GPUModelRunner
 from vllm.v1.worker.gpu_worker import Worker
 
 from .config import DualModelConfig
+from .margin_router import MarginRouter
 from .routers import load_router
 from .model_runner import DualRuntime
 from .router import LARGE, SMALL, ROUTE_NAMES, DeterministicRouter
@@ -106,10 +107,8 @@ class DualWorker(Worker):
                 tokenizer=self.dual_model_config.large_model,
                 served_model_name=["large"],
             )
-            # A compact large sub-batch can catch up multiple long histories
-            # even though the public scheduler only advances one token per
-            # request. Size the private runner's token buffers for that worst
-            # case instead of inheriting the public per-step token budget.
+            # Queued flushes are already split at the public token budget.
+            # Immediate catch-up can process the full history of every row.
             large_scheduler_config = replace(
                 large_vllm_config.scheduler_config,
                 max_model_len=large_vllm_config.model_config.max_model_len,
@@ -117,6 +116,8 @@ class DualWorker(Worker):
                     large_vllm_config.model_config.is_encoder_decoder
                 ),
                 max_num_batched_tokens=(
+                    large_vllm_config.scheduler_config.max_num_batched_tokens
+                    if self.dual_model_config.queue_large else
                     large_vllm_config.scheduler_config.max_num_seqs
                     * large_vllm_config.model_config.max_model_len
                 ),
@@ -147,7 +148,12 @@ class DualWorker(Worker):
             self.grpo_router = load_router(
                 self.dual_model_config, self.model_config, self.device, self.model_runner
             )
-        if self.dual_model_config.merge_route_readback:
+        elif self.dual_model_config.margin_delta is not None:
+            self.grpo_router = MarginRouter(self.dual_model_config.margin_delta)
+        if self.dual_model_config.merge_margin_readback:
+            from .fused_margin import fused_device_actions
+            self.grpo_router.decide = lambda logits: fused_device_actions(logits, self.grpo_router.delta)
+        if self.dual_model_config.merge_route_readback or self.dual_model_config.merge_margin_readback:
             self.device_routes = None
             self.merged_readbacks = 0
             self._native_token_readback = self.model_runner._to_list
@@ -220,6 +226,20 @@ class DualWorker(Worker):
         flush = getattr(scheduler_output, "dual_flush", None)
         if flush:
             return self._flush_large(scheduler_output, flush)
+        if self.dual_model_config.queue_large and scheduler_output.preempted_req_ids:
+            # Keep the committed public tokens, output index, and GRPO usage.
+            # Both runners must rebuild the evicted KV from public history.
+            evicted = SchedulerOutput.make_empty()
+            evicted.finished_req_ids = set(scheduler_output.preempted_req_ids)
+            self.large_model_runner.execute_model(evicted)
+            for rid in evicted.finished_req_ids:
+                state = self.dual_request_states.get(rid)
+                if state is not None:
+                    key = (rid, state.output_index)
+                    self.pending_large.pop(key, None)
+                    self.pending_small_argmax.pop(key, None)
+                    state.small_num_computed_tokens = 0
+                    state.large_num_computed_tokens = 0
         for finished_req_id in scheduler_output.finished_req_ids:
             if self.dual_model_config.queue_large and finished_req_id in self.dual_request_states:
                 key = (finished_req_id, self.dual_request_states[finished_req_id].output_index)
@@ -265,7 +285,13 @@ class DualWorker(Worker):
         large_req_ids: list[str] = []
         req_ids = self.model_runner.input_batch.req_ids
         actions = None
-        if self.grpo_router is not None:
+        if isinstance(self.grpo_router, MarginRouter):
+            actions = self.grpo_router.decide(self.model_runner.execute_model_state.logits)
+            if self.dual_model_config.merge_margin_readback:
+                actions = self._stage_device_routes(actions)
+            elif self.dual_model_config.force_margin_small:
+                actions = [0] * len(actions)
+        elif self.grpo_router is not None:
             hidden = self.model_runner.execute_model_state.sample_hidden_states
             if self.dual_model_config.merge_route_readback:
                 actions = self._stage_device_routes(self.grpo_router.decide_device(req_ids, hidden))
@@ -341,7 +367,7 @@ class DualWorker(Worker):
                         sampling_params=small_request.sampling_params,
                         pooling_params=small_request.pooling_params,
                         block_ids=deepcopy(scheduled_step.large_block_ids),
-                        num_computed_tokens=0,
+                        num_computed_tokens=plan.large_before,
                         lora_request=small_request.lora_request,
                     )
                 )
@@ -442,7 +468,7 @@ class DualWorker(Worker):
         batch = runner.input_batch
         validate = self.dual_trace.path is not None
         top = runner.execute_model_state.logits.argmax(-1).tolist() if validate else None
-        merged = self.dual_model_config.merge_route_readback
+        merged = self.dual_model_config.merge_route_readback or self.dual_model_config.merge_margin_readback
         if merged:
             if self.device_routes is None or runner.speculative_config is not None:
                 raise RuntimeError("Missing device routes or unsupported speculative decoding")
@@ -488,6 +514,13 @@ class DualWorker(Worker):
         return output
 
     def _flush_large(self, scheduler_output, keys):
+        for rid, index in keys if self.dual_model_config.large_prefix_cache else ():
+            key = (rid, index)
+            plan, meta, history = self.pending_large[key]
+            before, hit, blocks = scheduler_output.dual_cache_pages[rid]
+            assert plan.large_before == before
+            plan = replace(plan, large_before=before + hit, large_delta=plan.large_delta - hit)
+            self.pending_large[key] = (plan, replace(meta, large_block_ids=blocks), history)
         steps = {rid: self.pending_large[(rid, index)] for rid, index in keys}
         private = self._make_lazy_large_output(scheduler_output, list(steps), steps)
         runner = self.large_model_runner
