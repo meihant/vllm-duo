@@ -1,0 +1,1015 @@
+{
+  "dataset": "TIGER-Lab/MMLU-Pro test",
+  "seed": 42,
+  "sample_size": 64,
+  "sample_sha256": "71849c0a5307e906b63a2fee87110a3583e97ffc0c2e4184afdd7533e6fc1047",
+  "checkpoint": "native_three_margin.pt",
+  "threshold": 0.2,
+  "ckpt_sha256": "919ec67e7b69f34d6b358b1b2cd0ce8e887892dffa73ea4631f0141ead5844cb",
+  "gpu": "RTX PRO 6000 Blackwell 96 GB",
+  "vllm": "0.12.0",
+  "dtype": "bfloat16",
+  "cuda_graphs": true,
+  "engine": "v1.4 + native adapter + pending flush fix",
+  "max_model_len": 8192,
+  "max_num_seqs": 512,
+  "max_num_batched_tokens": 32768,
+  "repetition_penalty": 1.15,
+  "thinking": true,
+  "temperature": 0,
+  "benchmark": "One batch of 64, synchronized generate incl. prefill and detokenization, excluding model load, prompt rendering, compilation and 64-token warmup. Fixed: ignore EOS and generate 512 per request, median of 3. Natural: one pass, stop at EOS or context limit.",
+  "native_margin": {
+    "fixed": [
+      {
+        "seconds": 11.574379730969667,
+        "tps": 2831.0804346882087,
+        "large_tokens": 11584,
+        "output_tokens": 32768
+      },
+      {
+        "seconds": 11.230650804936886,
+        "tps": 2917.729396910418,
+        "large_tokens": 11584,
+        "output_tokens": 32768
+      },
+      {
+        "seconds": 11.241972411982715,
+        "tps": 2914.790999226514,
+        "large_tokens": 11584,
+        "output_tokens": 32768
+      }
+    ],
+    "median_fixed_tps": 2914.790999226514,
+    "median_fixed_seconds": 11.241972411982715,
+    "natural": {
+      "router": "native_margin",
+      "threshold": 0.2,
+      "questions": 64,
+      "seconds": 156.2795032709837,
+      "output_tokens": 178328,
+      "input_tokens": 15291,
+      "output_tokens_per_second": 1141.0837395021977,
+      "large_token_ratio": 0.2546711677358575,
+      "vllm_dual_v14": "5807d0b85c187b17706e5b739c202cd7c553192b",
+      "mean_output": 2786.375,
+      "median_output": 2077,
+      "max_output": 8072,
+      "finish_reasons": {
+        "stop": 58,
+        "length": 6
+      },
+      "large_history_tokens": 193166,
+      "large_history_coverage": 0.9979902353336261
+    }
+  },
+  "large": {
+    "fixed": [
+      {
+        "seconds": 10.27243409305811,
+        "tps": 3189.8963481443907,
+        "large_tokens": 32768,
+        "output_tokens": 32768
+      },
+      {
+        "seconds": 10.264141265768558,
+        "tps": 3192.4735982817165,
+        "large_tokens": 32768,
+        "output_tokens": 32768
+      },
+      {
+        "seconds": 10.281746000051498,
+        "tps": 3187.0073429003082,
+        "large_tokens": 32768,
+        "output_tokens": 32768
+      }
+    ],
+    "median_fixed_tps": 3189.8963481443907,
+    "median_fixed_seconds": 10.27243409305811,
+    "natural": {
+      "router": "large",
+      "questions": 64,
+      "seconds": 153.65728959999979,
+      "output_tokens": 182992,
+      "input_tokens": 15291,
+      "output_tokens_per_second": 1190.9099820539868,
+      "large_token_ratio": 1,
+      "vllm_dual_v14": "5807d0b85c187b17706e5b739c202cd7c553192b",
+      "mean_output": 2859.25,
+      "median_output": 2339.5,
+      "max_output": 8072,
+      "finish_reasons": {
+        "stop": 59,
+        "length": 5
+      }
+    }
+  },
+  "dual_over_large": {
+    "fixed_tps": 0.9137572764463304,
+    "seconds": 1.0170653385713757,
+    "output_tokens": 0.9745125469965901,
+    "output_tokens_per_second": 0.9581612016838982
+  },
+  "per_question_columns": [
+    "output_tokens",
+    "large_tokens",
+    "finish_reason"
+  ],
+  "questions": [
+    {
+      "index": 10476,
+      "id": 10685,
+      "native_margin": [
+        1463,
+        386,
+        "stop"
+      ],
+      "large": [
+        1377,
+        1377,
+        "stop"
+      ]
+    },
+    {
+      "index": 1824,
+      "id": 1920,
+      "native_margin": [
+        6101,
+        1708,
+        "stop"
+      ],
+      "large": [
+        2618,
+        2618,
+        "stop"
+      ]
+    },
+    {
+      "index": 409,
+      "id": 483,
+      "native_margin": [
+        1962,
+        339,
+        "stop"
+      ],
+      "large": [
+        2212,
+        2212,
+        "stop"
+      ]
+    },
+    {
+      "index": 4506,
+      "id": 4638,
+      "native_margin": [
+        3352,
+        850,
+        "stop"
+      ],
+      "large": [
+        3398,
+        3398,
+        "stop"
+      ]
+    },
+    {
+      "index": 4012,
+      "id": 4138,
+      "native_margin": [
+        3807,
+        653,
+        "stop"
+      ],
+      "large": [
+        6681,
+        6681,
+        "stop"
+      ]
+    },
+    {
+      "index": 3657,
+      "id": 3780,
+      "native_margin": [
+        2521,
+        476,
+        "stop"
+      ],
+      "large": [
+        3205,
+        3205,
+        "stop"
+      ]
+    },
+    {
+      "index": 2286,
+      "id": 2387,
+      "native_margin": [
+        1928,
+        625,
+        "stop"
+      ],
+      "large": [
+        2740,
+        2740,
+        "stop"
+      ]
+    },
+    {
+      "index": 1679,
+      "id": 1774,
+      "native_margin": [
+        5861,
+        1396,
+        "stop"
+      ],
+      "large": [
+        2042,
+        2042,
+        "stop"
+      ]
+    },
+    {
+      "index": 11087,
+      "id": 11309,
+      "native_margin": [
+        2898,
+        644,
+        "stop"
+      ],
+      "large": [
+        2877,
+        2877,
+        "stop"
+      ]
+    },
+    {
+      "index": 8935,
+      "id": 9124,
+      "native_margin": [
+        1209,
+        438,
+        "stop"
+      ],
+      "large": [
+        1380,
+        1380,
+        "stop"
+      ]
+    },
+    {
+      "index": 1424,
+      "id": 1515,
+      "native_margin": [
+        2668,
+        1125,
+        "stop"
+      ],
+      "large": [
+        3014,
+        3014,
+        "stop"
+      ]
+    },
+    {
+      "index": 9674,
+      "id": 9865,
+      "native_margin": [
+        3759,
+        916,
+        "stop"
+      ],
+      "large": [
+        3466,
+        3466,
+        "stop"
+      ]
+    },
+    {
+      "index": 6912,
+      "id": 7082,
+      "native_margin": [
+        403,
+        149,
+        "stop"
+      ],
+      "large": [
+        1150,
+        1150,
+        "stop"
+      ]
+    },
+    {
+      "index": 520,
+      "id": 595,
+      "native_margin": [
+        2029,
+        557,
+        "stop"
+      ],
+      "large": [
+        2215,
+        2215,
+        "stop"
+      ]
+    },
+    {
+      "index": 488,
+      "id": 563,
+      "native_margin": [
+        1953,
+        258,
+        "stop"
+      ],
+      "large": [
+        4479,
+        4479,
+        "stop"
+      ]
+    },
+    {
+      "index": 1535,
+      "id": 1627,
+      "native_margin": [
+        3635,
+        1175,
+        "stop"
+      ],
+      "large": [
+        4986,
+        4986,
+        "stop"
+      ]
+    },
+    {
+      "index": 3582,
+      "id": 3705,
+      "native_margin": [
+        7669,
+        934,
+        "length"
+      ],
+      "large": [
+        7669,
+        7669,
+        "length"
+      ]
+    },
+    {
+      "index": 3811,
+      "id": 3934,
+      "native_margin": [
+        2748,
+        398,
+        "stop"
+      ],
+      "large": [
+        2816,
+        2816,
+        "stop"
+      ]
+    },
+    {
+      "index": 8279,
+      "id": 8466,
+      "native_margin": [
+        690,
+        167,
+        "stop"
+      ],
+      "large": [
+        776,
+        776,
+        "stop"
+      ]
+    },
+    {
+      "index": 9863,
+      "id": 10057,
+      "native_margin": [
+        2100,
+        747,
+        "stop"
+      ],
+      "large": [
+        883,
+        883,
+        "stop"
+      ]
+    },
+    {
+      "index": 434,
+      "id": 508,
+      "native_margin": [
+        497,
+        135,
+        "stop"
+      ],
+      "large": [
+        611,
+        611,
+        "stop"
+      ]
+    },
+    {
+      "index": 9195,
+      "id": 9384,
+      "native_margin": [
+        1026,
+        234,
+        "stop"
+      ],
+      "large": [
+        807,
+        807,
+        "stop"
+      ]
+    },
+    {
+      "index": 3257,
+      "id": 3378,
+      "native_margin": [
+        2049,
+        899,
+        "stop"
+      ],
+      "large": [
+        2833,
+        2833,
+        "stop"
+      ]
+    },
+    {
+      "index": 11731,
+      "id": 11956,
+      "native_margin": [
+        7976,
+        1632,
+        "length"
+      ],
+      "large": [
+        7976,
+        7976,
+        "length"
+      ]
+    },
+    {
+      "index": 10647,
+      "id": 10860,
+      "native_margin": [
+        4504,
+        1165,
+        "stop"
+      ],
+      "large": [
+        3543,
+        3543,
+        "stop"
+      ]
+    },
+    {
+      "index": 11490,
+      "id": 11714,
+      "native_margin": [
+        7675,
+        1781,
+        "length"
+      ],
+      "large": [
+        7675,
+        7675,
+        "length"
+      ]
+    },
+    {
+      "index": 8928,
+      "id": 9117,
+      "native_margin": [
+        1320,
+        499,
+        "stop"
+      ],
+      "large": [
+        1230,
+        1230,
+        "stop"
+      ]
+    },
+    {
+      "index": 6873,
+      "id": 7042,
+      "native_margin": [
+        1516,
+        456,
+        "stop"
+      ],
+      "large": [
+        2045,
+        2045,
+        "stop"
+      ]
+    },
+    {
+      "index": 3611,
+      "id": 3734,
+      "native_margin": [
+        2095,
+        472,
+        "stop"
+      ],
+      "large": [
+        2132,
+        2132,
+        "stop"
+      ]
+    },
+    {
+      "index": 7359,
+      "id": 7542,
+      "native_margin": [
+        3220,
+        789,
+        "stop"
+      ],
+      "large": [
+        3147,
+        3147,
+        "stop"
+      ]
+    },
+    {
+      "index": 9654,
+      "id": 9845,
+      "native_margin": [
+        6112,
+        1040,
+        "stop"
+      ],
+      "large": [
+        4718,
+        4718,
+        "stop"
+      ]
+    },
+    {
+      "index": 4557,
+      "id": 4689,
+      "native_margin": [
+        1071,
+        478,
+        "stop"
+      ],
+      "large": [
+        708,
+        708,
+        "stop"
+      ]
+    },
+    {
+      "index": 106,
+      "id": 177,
+      "native_margin": [
+        1871,
+        614,
+        "stop"
+      ],
+      "large": [
+        5845,
+        5845,
+        "stop"
+      ]
+    },
+    {
+      "index": 2615,
+      "id": 2727,
+      "native_margin": [
+        465,
+        183,
+        "stop"
+      ],
+      "large": [
+        564,
+        564,
+        "stop"
+      ]
+    },
+    {
+      "index": 11438,
+      "id": 11662,
+      "native_margin": [
+        7954,
+        1259,
+        "length"
+      ],
+      "large": [
+        6129,
+        6129,
+        "stop"
+      ]
+    },
+    {
+      "index": 6924,
+      "id": 7094,
+      "native_margin": [
+        1390,
+        576,
+        "stop"
+      ],
+      "large": [
+        2067,
+        2067,
+        "stop"
+      ]
+    },
+    {
+      "index": 5574,
+      "id": 5729,
+      "native_margin": [
+        1000,
+        327,
+        "stop"
+      ],
+      "large": [
+        887,
+        887,
+        "stop"
+      ]
+    },
+    {
+      "index": 4552,
+      "id": 4684,
+      "native_margin": [
+        933,
+        399,
+        "stop"
+      ],
+      "large": [
+        1278,
+        1278,
+        "stop"
+      ]
+    },
+    {
+      "index": 2547,
+      "id": 2655,
+      "native_margin": [
+        1487,
+        599,
+        "stop"
+      ],
+      "large": [
+        786,
+        786,
+        "stop"
+      ]
+    },
+    {
+      "index": 3527,
+      "id": 3648,
+      "native_margin": [
+        2885,
+        610,
+        "stop"
+      ],
+      "large": [
+        2464,
+        2464,
+        "stop"
+      ]
+    },
+    {
+      "index": 5514,
+      "id": 5665,
+      "native_margin": [
+        1946,
+        852,
+        "stop"
+      ],
+      "large": [
+        1790,
+        1790,
+        "stop"
+      ]
+    },
+    {
+      "index": 1674,
+      "id": 1769,
+      "native_margin": [
+        4320,
+        1336,
+        "stop"
+      ],
+      "large": [
+        2784,
+        2784,
+        "stop"
+      ]
+    },
+    {
+      "index": 1519,
+      "id": 1611,
+      "native_margin": [
+        1901,
+        786,
+        "stop"
+      ],
+      "large": [
+        2874,
+        2874,
+        "stop"
+      ]
+    },
+    {
+      "index": 6224,
+      "id": 6388,
+      "native_margin": [
+        925,
+        447,
+        "stop"
+      ],
+      "large": [
+        719,
+        719,
+        "stop"
+      ]
+    },
+    {
+      "index": 1584,
+      "id": 1677,
+      "native_margin": [
+        2669,
+        1110,
+        "stop"
+      ],
+      "large": [
+        3444,
+        3444,
+        "stop"
+      ]
+    },
+    {
+      "index": 5881,
+      "id": 6041,
+      "native_margin": [
+        2235,
+        981,
+        "stop"
+      ],
+      "large": [
+        4633,
+        4633,
+        "stop"
+      ]
+    },
+    {
+      "index": 5635,
+      "id": 5791,
+      "native_margin": [
+        1410,
+        605,
+        "stop"
+      ],
+      "large": [
+        1121,
+        1121,
+        "stop"
+      ]
+    },
+    {
+      "index": 9891,
+      "id": 10087,
+      "native_margin": [
+        8072,
+        2226,
+        "length"
+      ],
+      "large": [
+        8072,
+        8072,
+        "length"
+      ]
+    },
+    {
+      "index": 4333,
+      "id": 4464,
+      "native_margin": [
+        7952,
+        1389,
+        "length"
+      ],
+      "large": [
+        4978,
+        4978,
+        "stop"
+      ]
+    },
+    {
+      "index": 711,
+      "id": 788,
+      "native_margin": [
+        1334,
+        188,
+        "stop"
+      ],
+      "large": [
+        978,
+        978,
+        "stop"
+      ]
+    },
+    {
+      "index": 11955,
+      "id": 12180,
+      "native_margin": [
+        6827,
+        1464,
+        "stop"
+      ],
+      "large": [
+        7746,
+        7746,
+        "length"
+      ]
+    },
+    {
+      "index": 7527,
+      "id": 7710,
+      "native_margin": [
+        356,
+        72,
+        "stop"
+      ],
+      "large": [
+        775,
+        775,
+        "stop"
+      ]
+    },
+    {
+      "index": 8785,
+      "id": 8974,
+      "native_margin": [
+        2068,
+        528,
+        "stop"
+      ],
+      "large": [
+        3064,
+        3064,
+        "stop"
+      ]
+    },
+    {
+      "index": 2045,
+      "id": 2145,
+      "native_margin": [
+        2110,
+        704,
+        "stop"
+      ],
+      "large": [
+        4380,
+        4380,
+        "stop"
+      ]
+    },
+    {
+      "index": 6201,
+      "id": 6364,
+      "native_margin": [
+        899,
+        367,
+        "stop"
+      ],
+      "large": [
+        1831,
+        1831,
+        "stop"
+      ]
+    },
+    {
+      "index": 1291,
+      "id": 1376,
+      "native_margin": [
+        769,
+        357,
+        "stop"
+      ],
+      "large": [
+        505,
+        505,
+        "stop"
+      ]
+    },
+    {
+      "index": 9044,
+      "id": 9233,
+      "native_margin": [
+        4038,
+        458,
+        "stop"
+      ],
+      "large": [
+        4734,
+        4734,
+        "stop"
+      ]
+    },
+    {
+      "index": 4803,
+      "id": 4942,
+      "native_margin": [
+        1180,
+        555,
+        "stop"
+      ],
+      "large": [
+        1686,
+        1686,
+        "stop"
+      ]
+    },
+    {
+      "index": 10299,
+      "id": 10504,
+      "native_margin": [
+        992,
+        428,
+        "stop"
+      ],
+      "large": [
+        874,
+        874,
+        "stop"
+      ]
+    },
+    {
+      "index": 10133,
+      "id": 10335,
+      "native_margin": [
+        528,
+        188,
+        "stop"
+      ],
+      "large": [
+        429,
+        429,
+        "stop"
+      ]
+    },
+    {
+      "index": 5925,
+      "id": 6086,
+      "native_margin": [
+        2250,
+        773,
+        "stop"
+      ],
+      "large": [
+        1098,
+        1098,
+        "stop"
+      ]
+    },
+    {
+      "index": 9459,
+      "id": 9649,
+      "native_margin": [
+        3522,
+        598,
+        "stop"
+      ],
+      "large": [
+        3203,
+        3203,
+        "stop"
+      ]
+    },
+    {
+      "index": 3150,
+      "id": 3271,
+      "native_margin": [
+        2086,
+        583,
+        "stop"
+      ],
+      "large": [
+        1702,
+        1702,
+        "stop"
+      ]
+    },
+    {
+      "index": 11543,
+      "id": 11767,
+      "native_margin": [
+        2137,
+        332,
+        "stop"
+      ],
+      "large": [
+        2143,
+        2143,
+        "stop"
+      ]
+    }
+  ]
+}

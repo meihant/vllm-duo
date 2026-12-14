@@ -1,0 +1,159 @@
+{
+  "label": "F.replay.2",
+  "group": "F",
+  "seconds": 299.9585527558811,
+  "output": 771875,
+  "tps": 2573.2721834679087,
+  "questions": 256,
+  "accuracy": 0.5859375,
+  "gpu": 77.96130753835891,
+  "joules": 104189.62972718006,
+  "J1k": 134.98251624573936,
+  "power_dt_max": 0.20027812384068966,
+  "peak_mib": 78281.3125,
+  "torch_peak": 74.5859375,
+  "finish": {
+    "length": 256
+  },
+  "lengths": {
+    "min": 344.0,
+    "p10": 703.0,
+    "median": 1990.5,
+    "p90": 7672.0,
+    "p95": 7917.25,
+    "max": 8072.0,
+    "mean": 3015.13671875
+  },
+  "ratio": 0.24408097165991902,
+  "last_large": {
+    "min": 334.0,
+    "p10": 703.0,
+    "median": 1985.0,
+    "p90": 7647.0,
+    "p95": 7896.0,
+    "max": 8069.0,
+    "mean": 2999.7109375
+  },
+  "never": 0,
+  "initial": {
+    "small": 28085,
+    "large": 29126
+  },
+  "final": {
+    "free": {
+      "small": 28085,
+      "large": 29126
+    },
+    "runner_refs": {
+      "small": 0,
+      "large": 0
+    },
+    "pending": [
+      0,
+      0
+    ],
+    "scheduler": 0,
+    "worker": 0
+  },
+  "logical": {
+    "small": 2102632883,
+    "large": 411279881
+  },
+  "replay_overhead": {
+    "route_ns": 505340361,
+    "token_ns": 752594634
+  },
+  "plan_hash": "4d7bdd131cf532bb9a3ef724e1cceb4fa165cadbaefcbe51794d4315432f97ed",
+  "N": 0,
+  "V": 0,
+  "again": 0,
+  "maximum": 0,
+  "short": 0,
+  "resumed": 0,
+  "T": {
+    "small": 828508,
+    "large": 824559
+  },
+  "U": {
+    "small": 828508,
+    "large": 824559
+  },
+  "R": {},
+  "old_large": 824559,
+  "unattributed": {},
+  "rollback": 0,
+  "APC": 0,
+  "blocked": {},
+  "fallback": 0,
+  "failed": {},
+  "preempt_by_pool": {
+    "small": 0
+  },
+  "classes": {
+    "first": 256,
+    "single": 68964,
+    "multi": 119180
+  },
+  "forwards": {
+    "small": 9384,
+    "large": 4556
+  },
+  "rows": {
+    "small": {
+      "mean": 82.25436913895993,
+      "p50": 62.0,
+      "p90": 166.0,
+      "peak": 256,
+      "min": 1
+    },
+    "large": {
+      "mean": 41.35206321334504,
+      "p50": 24.0,
+      "p90": 116.0,
+      "peak": 178,
+      "min": 1
+    }
+  },
+  "positions": {
+    "small": {
+      "mean": 88.28942881500426,
+      "p50": 62.0,
+      "p90": 166.0,
+      "peak": 32590,
+      "min": 1
+    },
+    "large": {
+      "mean": 180.9830992098332,
+      "p50": 134.0,
+      "p90": 379.0,
+      "peak": 7409,
+      "min": 1
+    }
+  },
+  "active": {
+    "mean": 95.59591104734577,
+    "p50": 72.0,
+    "p90": 228.0,
+    "peak": 256,
+    "min": 1
+  },
+  "pending_peak": 178,
+  "pool_peak": {
+    "small": 20990,
+    "large": 20990
+  },
+  "recompute": {
+    "first": {
+      "small": 0,
+      "large": 0
+    },
+    "again": {
+      "small": 0,
+      "large": 0
+    },
+    "short": {
+      "small": 0,
+      "large": 0
+    }
+  }
+}

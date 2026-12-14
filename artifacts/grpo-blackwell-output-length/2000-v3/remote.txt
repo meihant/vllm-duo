@@ -1,0 +1,2 @@
+/root/autodl-tmp/grpo-v3-b256-o2000-Wbf3J0
+Published GRPO V3 base 4556214154ac4ecc25c7aee0377188f0acca0a0a plus local long-output benchmark, private token budget and KV preemption/resume support. See source.sha256.

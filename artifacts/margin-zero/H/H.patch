@@ -1,0 +1,98 @@
+diff --git a/vllm_dual/worker.py b/vllm_dual/worker.py
+index af6b3a7..f1800bf 100644
+--- a/vllm_dual/worker.py
++++ b/vllm_dual/worker.py
+@@ -53,9 +53,9 @@ class DualWorker(Worker):
+         self.dual_request_states: dict[str, DualRequestState] = {}
+         self.large_model_runner: GPUModelRunner | None = None
+         self.pending_dual_steps: dict[
+-            str, tuple[StepPlan, DualStepMetadata, list[int]]
++            str, tuple[StepPlan, DualStepMetadata, list[int] | None]
+         ] = {}
+-        self.pending_large: dict[tuple[str, int], tuple[StepPlan, DualStepMetadata, list[int]]] = {}
++        self.pending_large: dict[tuple[str, int], tuple[StepPlan, DualStepMetadata, list[int] | None]] = {}
+         self.pending_small_argmax: dict[tuple[str, int], int] = {}
+         self.dual_cleanup_count = 0
+         self.dual_trace = JsonlTraceWriter(
+@@ -300,13 +300,15 @@ class DualWorker(Worker):
+         elif self.grpo_router is not None:
+             hidden = self.model_runner.execute_model_state.sample_hidden_states
+             actions = self.grpo_router.decide(req_ids, hidden)
++        defer_history = self.dual_model_config.merge_margin_readback
+         for row, req_id in enumerate(req_ids):
+             if req_id not in scheduler_output.num_scheduled_tokens:
+                 continue
+             request = self.model_runner.requests[req_id]
+             if request.prompt_token_ids is None:
+                 raise AssertionError("M7 does not support prompt embeddings")
+-            history = list(request.prompt_token_ids) + list(request.output_token_ids)
++            history_len = len(request.prompt_token_ids) + len(request.output_token_ids)
++            history = None if defer_history else list(request.prompt_token_ids) + list(request.output_token_ids)
+             state = self.dual_request_states.setdefault(req_id, DualRequestState())
+             if req_id not in scheduler_metadata:
+                 raise RuntimeError(f"missing route metadata for {req_id}")
+@@ -316,15 +318,15 @@ class DualWorker(Worker):
+                 action = actions[row]
+                 scheduled_step = replace(
+                     scheduled_step, route=action, large_before=before,
+-                    large_delta=len(history) - before if action == LARGE else 0,
++                    large_delta=history_len - before if action == LARGE else 0,
+                 )
+             if scheduled_step.output_index != state.output_index:
+                 raise AssertionError("scheduler/worker output index mismatch")
+-            if scheduled_step.history_len_before != len(history):
++            if scheduled_step.history_len_before != history_len:
+                 raise AssertionError("scheduler/worker public history mismatch")
+             if scheduled_step.large_before != state.large_num_computed_tokens:
+                 raise AssertionError("scheduler/worker large progress mismatch")
+-            plan = state.plan(len(history), scheduled_step.route, sync_large=sync_large)
++            plan = state.plan(history_len, scheduled_step.route, sync_large=sync_large)
+             if scheduled_step.large_delta != plan.large_delta:
+                 raise AssertionError("scheduler/worker large delta mismatch")
+             self.pending_dual_steps[req_id] = (plan, scheduled_step, history)
+@@ -341,6 +343,14 @@ class DualWorker(Worker):
+             raise AssertionError("M4 expects deferred sampling from both runners")
+         return output
+ 
++    @staticmethod
++    def _history_slice(request, start, stop):
++        prompt = request.prompt_token_ids
++        boundary = len(prompt)
++        prefix = prompt[start:min(stop, boundary)]
++        prefix.extend(request.output_token_ids[max(0, start - boundary):max(0, stop - boundary)])
++        return prefix
++
+     def _make_lazy_large_output(
+         self,
+         base: SchedulerOutput,
+@@ -365,7 +375,8 @@ class DualWorker(Worker):
+                 new_reqs.append(
+                     NewRequestData(
+                         req_id=req_id,
+-                        prompt_token_ids=history.copy(),
++                        prompt_token_ids=(self._history_slice(small_request, 0, plan.history_len_before)
++                                          if history is None else history.copy()),
+                         mm_features=[],
+                         sampling_params=small_request.sampling_params,
+                         pooling_params=small_request.pooling_params,
+@@ -451,7 +462,7 @@ class DualWorker(Worker):
+                 continue
+             rid = runner.input_batch.req_ids[row]
+             _, meta, history = self.pending_dual_steps[rid]
+-            plan = self.dual_request_states[rid].plan(len(history), LARGE)
++            plan = self.dual_request_states[rid].plan(meta.history_len_before, LARGE)
+             self.pending_dual_steps[rid] = (plan, replace(meta, route=LARGE, large_delta=plan.large_delta), history)
+         return rows
+ 
+@@ -541,7 +552,10 @@ class DualWorker(Worker):
+             if validate:
+                 assert token == top[row]
+                 self._trace_queued(rid, meta, plan, token, self.pending_small_argmax.pop((rid, index)),
+-                                   top[row], history[plan.large_before:plan.history_len_before])
++                                   top[row], (history[plan.large_before:plan.history_len_before]
++                                              if history is not None else self._history_slice(
++                                                  self.model_runner.requests[rid], plan.large_before,
++                                                  plan.history_len_before)))
+             self.grpo_router.commit(rid, index, LARGE)
+             state.commit_sample()
+         return output

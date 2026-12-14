@@ -1,0 +1,12 @@
+2026-11-28T22:03:57+08:00
+2645e61089cb372851024b1811d3f92c6ee0d754
+d74cb1cc23d0f92bbcea4222b6e8ce8992638d9d1f0e3c5bbc1f445de8077a4b  artifacts/margin-zero/questions.json
+14b222fed1b3a23c4634044e85963b9c04d4ac83221512997ae9e46487112d6b  benchmarks/benchmark_margin_zero.py
+eb0a02feb81b59e5253466016a708e88c800bcad85aca098d026b4e7b5172c5e  vllm_dual/worker.py
+e2da0555f5f3ad2287ae10a404ca52c63477f3cfdae9346796daa9d4223fd47c  vllm_dual/scheduler.py
+aaba22e6de6eb4d756bd6a958dfe7028e97bc3314864bde023498a9698e33e1a  vllm_dual/fused_margin.py
+894de9f97fcd7997f22287ef234afa43cb5ecdbb49c605c3eee976148c9059c2  /root/autodl-tmp/vllm-dual-model/vllm/v1/worker/gpu_model_runner.py
+2.9.0+cu128 12.8 3.5.0 0.11.0.dev0 4.57.6
+name, driver_version, power.limit [W], compute_cap, memory.total [MiB]
+Tesla V100-PCIE-32GB, 535.54.03, 250.00 W, 7.0, 32768 MiB
+a9a1c4bb806e7f41bcf597890f315e9dba59bcee5d4e812a68208302c6da6917  benchmarks/benchmark_margin_zero.py

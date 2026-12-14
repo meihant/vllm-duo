@@ -1,0 +1,66 @@
+diff --git a/benchmarks/benchmark_margin_zero.py b/benchmarks/benchmark_margin_zero.py
+index 5d00161..17daefa 100644
+--- a/benchmarks/benchmark_margin_zero.py
++++ b/benchmarks/benchmark_margin_zero.py
+@@ -32,15 +32,16 @@ def run(group, out, diagnostic=None):
+     dataset = ROOT / "artifacts/margin-zero/questions.json"
+     questions = json.loads(dataset.read_text())
+     assert len(questions) == 512
++    questions = questions[:32]
+     pools = out / "pools.json"
+     small, large = (models / name for name in ("Qwen3-0.6B", "Qwen3-8B"))
+     flags = {}
++    def page_bytes(path):
++        m = json.loads((path/"config.json").read_text())
++        return 16 * m["num_hidden_layers"] * 2 * m["num_key_value_heads"] * m["head_dim"] * 2
+     if c:
+-        def page_bytes(path):
+-            m = json.loads((path/"config.json").read_text())
+-            return 16 * m["num_hidden_layers"] * 2 * m["num_key_value_heads"] * m["head_dim"] * 2
+         s, l = page_bytes(small), page_bytes(large)
+-        blocks = (56 << 30) // (s+l)
++        blocks = (6 << 30) // (s+l)
+         cfg = DualModelConfig(enabled=True, mode="lazy", sync_forward_enabled=True, queue_large=True,
+                               margin_delta=0.2, force_margin_small=not real,
+                               merge_margin_readback=group == "G", large_model=str(large),
+@@ -49,9 +50,9 @@ def run(group, out, diagnostic=None):
+                      additional_config={"dual_model": cfg.to_dict()})
+         budget = (s+l)*blocks
+     else:
+-        budget = (56 << 30) if group == "A" else json.loads(pools.read_text())["small_bytes"]
+-    llm = LLM(model=str(small), dtype="half", seed=17, block_size=16, max_num_seqs=512,
+-              max_model_len=8192, max_num_batched_tokens=8192, enable_chunked_prefill=False,
++        budget = (6 << 30) // page_bytes(small) * page_bytes(small) if group == "A" else json.loads(pools.read_text())["small_bytes"]
++    llm = LLM(model=str(small), dtype="half", seed=17, block_size=16, max_num_seqs=32,
++              max_model_len=1024, max_num_batched_tokens=4096, enable_chunked_prefill=False,
+               enable_prefix_caching=False, async_scheduling=False, generation_config="vllm",
+               kv_cache_memory_bytes=budget, **flags)
+     core = llm.llm_engine.engine_core.engine_core
+@@ -138,7 +139,7 @@ def run(group, out, diagnostic=None):
+         monitor = Replay(copy(worker.grpo_router), out)
+     elif diagnostic == "events":
+         from margin_diagnostics import EventProfile
+-        monitor = EventProfile(group, worker.grpo_router.delta, 8192 + 512)
++        monitor = EventProfile(group, worker.grpo_router.delta, 1024 + 32)
+     if monitor is not None:
+         worker.grpo_router.decide = monitor
+     sampling = params(None)
+@@ -149,8 +150,8 @@ def run(group, out, diagnostic=None):
+         torch.cuda.synchronize()
+         elapsed = time.perf_counter()-start
+     tokens = [list(o.outputs[0].token_ids) for o in outputs]
+-    assert len(outputs)==512 and all(list(o.prompt_token_ids)==i for o,i in zip(outputs,ids))
+-    assert all(len(t)>0 and len(t)+len(i)<=8192 for i,t in zip(ids,tokens))
++    assert len(outputs)==len(questions) and all(list(o.prompt_token_ids)==i for o,i in zip(outputs,ids))
++    assert all(len(t)>0 and len(t)+len(i)<=1024 for i,t in zip(ids,tokens))
+     total = sum(map(len,tokens))
+     if real:
+         assert sum(worker.grpo_router.committed) == total
+@@ -165,6 +166,7 @@ def run(group, out, diagnostic=None):
+     if diagnostic == "replay":
+         assert details["rows"] == total and details["flips"] == 0 and details["max_abs"] < 1e-5, details
+     return dict(group=group, diagnostic=diagnostic, details=details,commit=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
++                finish_reasons=[o.outputs[0].finish_reason for o in outputs],
+                 **sizes, **stats, seconds=elapsed, tokens=total,tok_s=total/elapsed,
+                 large_commits=worker.grpo_router.committed[1] if c else 0,
+                 lengths=[len(t) for t in tokens], token_digest=hashlib.sha256(json.dumps(tokens).encode()).hexdigest(),

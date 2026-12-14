@@ -1,0 +1,29 @@
+diff --git a/benchmarks/benchmark_margin_zero.py b/benchmarks/benchmark_margin_zero.py
+index 5d00161..8cee842 100644
+--- a/benchmarks/benchmark_margin_zero.py
++++ b/benchmarks/benchmark_margin_zero.py
+@@ -141,6 +141,8 @@ def run(group, out, diagnostic=None):
+         monitor = EventProfile(group, worker.grpo_router.delta, 8192 + 512)
+     if monitor is not None:
+         worker.grpo_router.decide = monitor
++    from mixed_probe import MixedProbe
++    probe = MixedProbe(worker)
+     sampling = params(None)
+     with patch.object(scheduler,"schedule",observe_schedule), patch.object(GPUModelRunner,"execute_model",observe_forward):
+         torch.cuda.synchronize()
+@@ -148,6 +150,7 @@ def run(group, out, diagnostic=None):
+         outputs = llm.generate(prompts,sampling,use_tqdm=False)
+         torch.cuda.synchronize()
+         elapsed = time.perf_counter()-start
++    (out / "mixed.json").write_text(json.dumps(probe.finish()))
+     tokens = [list(o.outputs[0].token_ids) for o in outputs]
+     assert len(outputs)==512 and all(list(o.prompt_token_ids)==i for o,i in zip(outputs,ids))
+     assert all(len(t)>0 and len(t)+len(i)<=8192 for i,t in zip(ids,tokens))
+@@ -167,6 +170,7 @@ def run(group, out, diagnostic=None):
+     return dict(group=group, diagnostic=diagnostic, details=details,commit=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
+                 **sizes, **stats, seconds=elapsed, tokens=total,tok_s=total/elapsed,
+                 large_commits=worker.grpo_router.committed[1] if c else 0,
++                request_token_sha256=[hashlib.sha256(json.dumps(t).encode()).hexdigest() for t in tokens],
+                 lengths=[len(t) for t in tokens], token_digest=hashlib.sha256(json.dumps(tokens).encode()).hexdigest(),
+                 input_sha256=hashlib.sha256(json.dumps(ids).encode()).hexdigest())
+ 

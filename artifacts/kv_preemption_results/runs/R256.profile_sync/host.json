@@ -1,0 +1,22 @@
+{
+  "committed": 781188,
+  "first": 200067,
+  "on": false,
+  "begin": 1797087387858641583,
+  "end": 1797087402724621884,
+  "last": 250055,
+  "dropped": 0,
+  "wait_by_model": {
+    "small": {
+      "calls": 311,
+      "seconds": 3.6146090906113386
+    },
+    "large": {
+      "calls": 156,
+      "seconds": 4.176966700702906
+    }
+  },
+  "gpu_event_wait_seconds": 7.791575791314244,
+  "event_wait_calls": 467,
+  "window_seconds": 14.865980301
+}

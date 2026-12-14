@@ -1,0 +1,49 @@
+Sat Dec 12 18:14:44 CST 2026
+autodl-container-bxzd6tbuce-8a1c8346
+Linux autodl-container-bxzd6tbuce-8a1c8346 5.15.0-78-generic #85-Ubuntu SMP Fri Jul 7 15:25:09 UTC 2023 x86_64 x86_64 x86_64 GNU/Linux
+name, driver_version, memory.total [MiB]
+NVIDIA RTX PRO 6000 Blackwell Server Edition, 620.70.06, 97887 MiB
+Python 3.12.3
+cuda-bindings                            13.5.0
+cuda-pathfinder                          1.9.1
+cupy-cuda12x                             14.2.0
+numpy                                    2.2.6
+nvidia-cuda-cupti-cu12                   12.8.90
+nvidia-cuda-nvrtc-cu12                   12.8.93
+nvidia-cuda-runtime-cu12                 12.8.90
+nvidia-ml-py                             13.615.71
+safetensors                              0.8.0
+torch                                    2.9.0
+torchaudio                               2.9.0
+torchvision                              0.24.0
+transformers                             4.57.1
+triton                                   3.5.0
+vllm                                     0.12.0
+771b953b4ee35eefbfe40a6785c3df7b0c024d29
+51dfa519522d96a9bf2e7ee2116397ced45e7637334832ff95d0d6e23826e481  ../speed256/sample.jsonl
+919ec67e7b69f34d6b358b1b2cd0ce8e887892dffa73ea4631f0141ead5844cb  ../checkpoints/native_three_margin.pt
+a2a2ac485ab12c3aa3dd9fac9f9a9533d383e225f317c414362a7ba2d06f02bd  ../gpu256/run.py
+1f2b74de6a9fdcab19cf7cc2f5864e4f2f39bcf14823c72139b96f9512e67b0d  ../gpu256/probe.py
+f690385c3d4d3f1d08e0b9579379adbeb84423245f3f74ca8c950546bcf350e5  ../gpu256/watch.py
+2c40dd6c915fefb0cbf3b44610d097d0b6591afec1442ec8fade5eb4cd90ff73  ../inference.py
+e9ab3a768facce7a539e5f96730d5fa39fb9fcf8bde765a12973c63e288ecc15  ../../vllm-dual-model/vllm/v1/core/kv_cache_manager.py
+bd91a6c35377bfa5ec0379ce71e21508f5463c005bb2dcb9c0e969146493bc28  ../../vllm-dual-model/vllm/v1/core/sched/scheduler.py
+088b285255d306d4f87a489d8c2a5a25f48763b3fe050ccb2aeffe8ecfe56daa  ../../vllm-dual-model/vllm/v1/core/block_pool.py
+894de9f97fcd7997f22287ef234afa43cb5ecdbb49c605c3eee976148c9059c2  ../../vllm-dual-model/vllm/v1/worker/gpu_model_runner.py
+0b4face631780b28ee91cc7f8ba2375039e65497d0def78b8502123c19c6875e  runtime/vllm_dual/__init__.py
+9596ed9f233b69d511efd1733d24c0e6d09e75c7acd305bcaaf62ec929a08053  runtime/vllm_dual/__main__.py
+ff64665d572ed200e9105180b1fdbf7fe7ec985e94976b074560f08160dc8431  runtime/vllm_dual/batch_gate.py
+0953efe65279bb7c58acb559a2ce37e1c6f7ef1e94c8dc00889cbf705179c03f  runtime/vllm_dual/config.py
+aaba22e6de6eb4d756bd6a958dfe7028e97bc3314864bde023498a9698e33e1a  runtime/vllm_dual/fused_margin.py
+2c27149c25835630fea51207c9fa5aed357e9a085a45170e501407d4da6e0560  runtime/vllm_dual/grpo_router.py
+dd772b2d93477bc4745bbf1df5f0deefd238abc6006d742c59e8741684b2cc48  runtime/vllm_dual/margin_router.py
+4222ba99dae67991b48b401efd32ff6a904c6ba4782d05dc22c8c554f7994223  runtime/vllm_dual/margin_v4.py
+7c3c7e7e43aa4649623772438c7c24a775bd645073ecf00367787b714aeec9b8  runtime/vllm_dual/model_runner.py
+1c14b3d6dd7e118094319febaf2541f2afa6a7d04eb0c673d9c73a518390d13b  runtime/vllm_dual/native.py
+8bacb53d70a0f1dda7283c5a239c2f506741a3d58551f052203a371c0bf557eb  runtime/vllm_dual/request_view.py
+cebe353ddc22ebf648ff7337f32da3d96eb5508ebbe8554ec383f0e0bcfafab1  runtime/vllm_dual/router.py
+3ccee550c7f5ebf4ffeb5e366cce7d94a7950d700578c6123f1c05dbba6a1818  runtime/vllm_dual/scheduler.py
+b3c16de13bc5d10a74d26da38ac2be39660aa7fe9c8cfaa5be3994b3f50b6a09  runtime/vllm_dual/scheduler_output.py
+f46c0e1908b2549eb7d890863d8ddaceee775a4c7061f8a1a63ba395bf252b01  runtime/vllm_dual/state.py
+2be0fdbc6fbb8dc37ba44e88fe020db08e756cfa5f7f744df5eb87db6f2a3532  runtime/vllm_dual/trace.py
+51faca10ca92f335222f450391ee9060f5795e50399a5b0989e8d4305b65f179  runtime/vllm_dual/worker.py

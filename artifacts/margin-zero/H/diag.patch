@@ -1,0 +1,76 @@
+diff --git a/benchmarks/benchmark_margin_zero.py b/benchmarks/benchmark_margin_zero.py
+index 5d00161..08406ca 100644
+--- a/benchmarks/benchmark_margin_zero.py
++++ b/benchmarks/benchmark_margin_zero.py
+@@ -141,6 +141,12 @@ def run(group, out, diagnostic=None):
+         monitor = EventProfile(group, worker.grpo_router.delta, 8192 + 512)
+     if monitor is not None:
+         worker.grpo_router.decide = monitor
++    worker.flush_events = [(torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True))
++                           for _ in range(8192)]
++    for pair in worker.flush_events:
++        for event in pair:
++            event.record()
++    worker.flush_records = []
+     sampling = params(None)
+     with patch.object(scheduler,"schedule",observe_schedule), patch.object(GPUModelRunner,"execute_model",observe_forward):
+         torch.cuda.synchronize()
+@@ -148,6 +154,9 @@ def run(group, out, diagnostic=None):
+         outputs = llm.generate(prompts,sampling,use_tqdm=False)
+         torch.cuda.synchronize()
+         elapsed = time.perf_counter()-start
++    for row, (begin, end) in zip(worker.flush_records, worker.flush_events):
++        row["forward_ms"] = begin.elapsed_time(end)
++    (out / "flushes.json").write_text(json.dumps(worker.flush_records))
+     tokens = [list(o.outputs[0].token_ids) for o in outputs]
+     assert len(outputs)==512 and all(list(o.prompt_token_ids)==i for o,i in zip(outputs,ids))
+     assert all(len(t)>0 and len(t)+len(i)<=8192 for i,t in zip(ids,tokens))
+diff --git a/vllm_dual/worker.py b/vllm_dual/worker.py
+index af6b3a7..4ac6939 100644
+--- a/vllm_dual/worker.py
++++ b/vllm_dual/worker.py
+@@ -509,6 +509,9 @@ class DualWorker(Worker):
+         return output
+ 
+     def _flush_large(self, scheduler_output, keys):
++        import time
++        wall_start = time.perf_counter_ns()
++
+         for rid, index in keys if self.dual_model_config.large_prefix_cache else ():
+             key = (rid, index)
+             plan, meta, history = self.pending_large[key]
+@@ -519,7 +522,15 @@ class DualWorker(Worker):
+         steps = {rid: self.pending_large[(rid, index)] for rid, index in keys}
+         private = self._make_lazy_large_output(scheduler_output, list(steps), steps)
+         runner = self.large_model_runner
++        prep_end = time.perf_counter_ns()
++        audit = getattr(self, "flush_records", None)
++        if audit is not None:
++            begin, end = self.flush_events[len(audit)]
++            stream = torch.cuda.current_stream(self.device)
++            begin.record(stream)
+         large_output = runner.execute_model(private)
++        if audit is not None:
++            end.record(stream)
+         if large_output is not None:
+             raise RuntimeError("Expected deferred sampling on the private runner")
+         validate = self.dual_trace.path is not None
+@@ -544,6 +555,18 @@ class DualWorker(Worker):
+                                    top[row], history[plan.large_before:plan.history_len_before])
+             self.grpo_router.commit(rid, index, LARGE)
+             state.commit_sample()
++        wall_end = time.perf_counter_ns()
++        if audit is not None:
++            new = {r.req_id for r in private.scheduled_new_reqs}
++            counts = {k: [0, 0] for k in ("first", "one", "catchup")}
++            for rid, positions in private.num_scheduled_tokens.items():
++                kind = "first" if rid in new else "one" if positions == 1 else "catchup"
++                counts[kind][0] += 1
++                counts[kind][1] += positions
++            assert len(keys) == len(private.num_scheduled_tokens)
++            assert sum(p for _, p in counts.values()) == private.total_num_scheduled_tokens
++            audit.append(dict(counts=counts, prep_ms=(prep_end-wall_start)/1e6,
++                              wall_ms=(wall_end-wall_start)/1e6))
+         return output
+ 
+     def _trace_queued(self, rid, meta, plan, token, small_top, large_top, large_inputs):

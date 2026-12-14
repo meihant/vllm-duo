@@ -1,0 +1,383 @@
+{
+  "label": "F.replay",
+  "group": "F",
+  "engine": {
+    "model": "../models/Qwen3-0.6B",
+    "dtype": "bfloat16",
+    "seed": 42,
+    "max_model_len": 8192,
+    "max_num_seqs": 512,
+    "max_num_batched_tokens": 32768,
+    "kv_cache_memory_bytes": 60129542144,
+    "enable_chunked_prefill": false,
+    "async_scheduling": false,
+    "enable_prefix_caching": false,
+    "generation_config": "vllm",
+    "distributed_executor_backend": "uni",
+    "enforce_eager": false,
+    "kv_cache_dtype": "fp8",
+    "calculate_kv_scales": false,
+    "worker_cls": "vllm_dual.worker.DualWorker",
+    "scheduler_cls": "vllm_dual.scheduler.DualScheduler",
+    "additional_config": {
+      "dual_model": {
+        "enabled": true,
+        "large_model": "../models/Qwen3-8B",
+        "router_seed": 17,
+        "mode": "lazy",
+        "sync_forward_enabled": true,
+        "queue_large": true,
+        "merge_route_readback": true,
+        "margin_v4": true,
+        "router_kind": "margin_v4",
+        "router_checkpoint": "checkpoints/native_three_margin.pt",
+        "router_large_threshold": 0.2,
+        "small_kv_cache_bytes": 25769803776,
+        "large_kv_cache_bytes": 34359738368,
+        "trace_path": null
+      }
+    }
+  },
+  "guard_tokens": null,
+  "restore_only": false,
+  "submitted": 256,
+  "resident_cap": 512,
+  "effective_cap": 256,
+  "flush_positions": 1024,
+  "detail": false,
+  "replay": true,
+  "sample_sha": "51dfa519522d96a9bf2e7ee2116397ced45e7637334832ff95d0d6e23826e481",
+  "ckpt_sha": "919ec67e7b69f34d6b358b1b2cd0ce8e887892dffa73ea4631f0141ead5844cb",
+  "input_tokens": 56889,
+  "sampling": {
+    "thinking": true,
+    "temperature": 0,
+    "top_p": 1,
+    "top_k": -1,
+    "repetition_penalty": 1.15,
+    "seed": 42,
+    "budget": "8192 - prompt",
+    "ignore_eos": false
+  },
+  "warmup": "same prompts, ignore_eos, 64 tokens",
+  "versions": {
+    "vllm": "0.12.0",
+    "torch": "2.9.0+cu128",
+    "cuda": "12.8",
+    "python": "3.12.3 | packaged by Anaconda, Inc. | (main, May  6 2024, 19:46:43) [GCC 11.2.0]"
+  },
+  "gpu": "name, driver_version, memory.total [MiB], memory.free [MiB]\nNVIDIA RTX PRO 6000 Blackwell Server Edition, 620.70.06, 97887 MiB, 97309 MiB\n",
+  "files": {
+    "GPUModelRunner": "/root/autodl-tmp/vllm-dual-model/vllm/v1/worker/gpu_model_runner.py",
+    "Scheduler": "/root/autodl-tmp/vllm-dual-model/vllm/v1/core/sched/scheduler.py",
+    "KVCacheManager": "/root/autodl-tmp/vllm-dual-model/vllm/v1/core/kv_cache_manager.py"
+  },
+  "implementation": "/root/autodl-tmp/canary-src/kv_lab/runtime/vllm_dual/scheduler.py",
+  "worker": "/root/autodl-tmp/canary-src/kv_lab/runtime/vllm_dual/worker.py",
+  "pools": {
+    "small": {
+      "total": 28086,
+      "usable": 28085,
+      "reserved": 1,
+      "positions": 449360,
+      "bytes_per_block": 917504,
+      "tokens_per_block": 16,
+      "physical_gib": 23.999267578125,
+      "storage": "torch.uint8",
+      "logical": "torch.uint8",
+      "shape": [
+        28086,
+        2,
+        16,
+        8,
+        128
+      ],
+      "backend": "TRITON_ATTN",
+      "scales": [
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "scale_source": "default, calculate_kv_scales=False, no quantized weights"
+    },
+    "large": {
+      "total": 29127,
+      "usable": 29126,
+      "reserved": 1,
+      "positions": 466016,
+      "bytes_per_block": 1179648,
+      "tokens_per_block": 16,
+      "physical_gib": 31.9998779296875,
+      "storage": "torch.uint8",
+      "logical": "torch.uint8",
+      "shape": [
+        29127,
+        2,
+        16,
+        8,
+        128
+      ],
+      "backend": "TRITON_ATTN",
+      "scales": [
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "scale_source": "default, calculate_kv_scales=False, no quantized weights"
+    }
+  },
+  "policy": "SchedulingPolicy.FCFS",
+  "block_size": 16,
+  "scheduled_budget": 32768,
+  "graph": "FULL_AND_PIECEWISE"
+}
