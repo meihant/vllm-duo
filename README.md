@@ -50,6 +50,10 @@ of `router.json`.
 
 ## Local inference
 
+For batch workloads, the [queued decoding guide](docs/benchmarking/queued-decoding.md)
+explains how to set the large-model flush threshold, waiting time, and CUDA
+Graph capture size independently of request concurrency.
+
 ```bash
 export VLLM_ENABLE_V1_MULTIPROCESSING=0 VLLM_ATTENTION_BACKEND=FLASH_ATTN
 python -m vllm_dual run --config router.json \

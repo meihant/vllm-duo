@@ -171,9 +171,14 @@ class DualScheduler(Scheduler):
                 no_small = len(self.running) == len(self.pending_large) and (
                     not self.waiting or len(self.running) >= self.max_num_running_reqs
                 )
-                if self.draining_large or positions >= 2 * self.max_num_running_reqs or no_small:
+                cfg = self.dual_model_config
+                threshold = cfg.queued_flush_positions or 2 * self.max_num_running_reqs
+                if self.draining_large or positions >= threshold or no_small:
                     return self._schedule_large_flush()
-                if self.small_round > oldest:
+                if cfg.queued_wait_rounds is not None:
+                    if self.small_round - oldest >= cfg.queued_wait_rounds:
+                        return self._schedule_large_flush()
+                elif self.small_round > oldest:
                     head = next(iter(self.pending_large))
                     if (not self.dual_model_config.margin_v4 or head == self.graced_head
                             or not self._is_pure_subsequent_batch()):

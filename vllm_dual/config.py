@@ -74,6 +74,10 @@ class DualModelConfig:
     force_margin_small: bool = False
     merge_margin_readback: bool = False
     margin_v4: bool = False
+    # Queued worker routing counts private input positions, including catch-up.
+    # None keeps the original 2 * max_num_seqs and V4 grace behavior.
+    queued_flush_positions: int | None = None
+    queued_wait_rounds: int | None = None
 
     def __post_init__(self) -> None:
         # Keep the original V4 CLI, grace round and deferred history. Route
@@ -164,6 +168,11 @@ class DualModelConfig:
             raise ValueError("p_large must be in [0, 1]")
         if self.small_kv_cache_bytes <= 0 or self.large_kv_cache_bytes <= 0:
             raise ValueError("KV cache byte budgets must be positive")
+        for name in ("queued_flush_positions", "queued_wait_rounds"):
+            value = getattr(self, name)
+            if value is not None:
+                if not self.queue_large or type(value) is not int or value < 1:
+                    raise ValueError(f"{name} requires queue_large and a positive integer")
         if self.large_min_batch_size <= 0:
             raise ValueError("large_min_batch_size must be positive")
         if self.large_max_wait_steps <= 0:
