@@ -111,3 +111,22 @@ def test_canary_features_threshold_and_batch_order():
 def test_missing_external_source_has_actionable_error(tmp_path):
     with pytest.raises(FileNotFoundError, match="Router source file not found"):
         load_source(tmp_path, "missing.py", "missing_router")
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_canary_accepts_repository_and_adapter_roots(tmp_path, nested):
+    adapter = tmp_path / "tools/vllm_duo" if nested else tmp_path
+    source = adapter / "hf_eval/code/all_states/comb_jellies/r2r_disagreement_head.py"
+    source.parent.mkdir(parents=True)
+    source.write_text(
+        "from types import SimpleNamespace\n"
+        "def load(checkpoint, device):\n"
+        "    return SimpleNamespace(config={'hidden_dim': 8}, include_entropy=False), {}\n"
+    )
+    cfg = SimpleNamespace(
+        router_source=str(tmp_path),
+        router_checkpoint="head.pt",
+        router_large_threshold=0.2,
+    )
+    head = CanaryMarginRouter(cfg, 8, "cpu", None)
+    assert head.threshold == 0.2

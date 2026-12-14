@@ -104,9 +104,10 @@ git clone https://github.com/meihant/Canary.git routers/canary
 cp examples/routers/canary_native_three_margin.json router.json
 ```
 
-`router_checkpoint` points to `checkpoints/native_three_margin.pt`. The adapter
-uses the last small-model hidden state, sorted top-100 raw logits, and the input
-embedding of its greedy candidate. It preserves the checkpoint's normalization
+`router_source` accepts the Canary checkout or its `tools/vllm_duo` directory.
+`router_checkpoint` points to `checkpoints/native_three_margin.pt` in that checkout.
+The adapter uses the last small-model hidden state, sorted top-100 raw logits,
+and the input embedding of its greedy candidate. It preserves the checkpoint's normalization
 and FP16 feature storage, then evaluates the head in FP32. Its sigmoid predicts
 the relative teacher probability margin; it is not a probability of correctness.
 

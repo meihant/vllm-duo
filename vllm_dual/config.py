@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import math
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 DEFAULT_LARGE_THRESHOLD = 0.5
@@ -49,6 +49,15 @@ def add_grpo_threshold_args(parser: argparse.ArgumentParser) -> None:
     )
 
 
+_CANARY_OPTIONS = (
+    "incremental_penalty",
+    "incremental_blocks",
+    "reuse_packed_history",
+    "compact_steps",
+    "overlap_sampling",
+)
+
+
 @dataclass(frozen=True)
 class DualModelConfig:
     enabled: bool = False
@@ -68,7 +77,7 @@ class DualModelConfig:
     router_source: str | None = None
     router_large_threshold: float = DEFAULT_LARGE_THRESHOLD
     queue_large: bool = False
-    merge_route_readback: bool = False
+    merge_route_readback: bool | None = None
     large_prefix_cache: bool = False
     margin_delta: float | None = None
     force_margin_small: bool = False
@@ -79,7 +88,34 @@ class DualModelConfig:
     queued_flush_positions: int | None = None
     queued_wait_rounds: int | None = None
 
+    # All additions are keyword-only. Existing positional calls keep their layout.
+    incremental_penalty: bool | None = field(default=None, kw_only=True)
+    incremental_blocks: bool | None = field(default=None, kw_only=True)
+    reuse_packed_history: bool | None = field(default=None, kw_only=True)
+    compact_steps: bool | None = field(default=None, kw_only=True)
+    overlap_sampling: bool | None = field(default=None, kw_only=True)
+
     def __post_init__(self) -> None:
+        queued_canary = (
+            self.queue_large
+            and self.router_type == "canary_native_three_margin"
+            and not self.large_prefix_cache
+        )
+        if self.merge_route_readback is None:
+            object.__setattr__(self, "merge_route_readback", queued_canary)
+        active = queued_canary and self.merge_route_readback
+        for name in _CANARY_OPTIONS:
+            value = getattr(self, name)
+            if value is None:
+                object.__setattr__(self, name, active)
+            elif type(value) is not bool:
+                raise ValueError(f"{name} must be a boolean")
+            elif value and not active:
+                raise ValueError(
+                    f"{name} requires queued Canary, merged route readback "
+                    "and no private prefix cache"
+                )
+
         # Keep the original V4 CLI, grace round and deferred history. Route
         # its fixed policy through the same fused path as phase 2.
         if self.margin_v4:
@@ -209,4 +245,14 @@ class DualModelConfig:
         return cls(**value)
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        values = asdict(self)
+        # Preserve the legacy wire format unless an option overrides its default.
+        default = (
+            self.queue_large and self.merge_route_readback
+            and self.router_type == "canary_native_three_margin"
+            and not self.large_prefix_cache
+        )
+        for name in _CANARY_OPTIONS:
+            if values[name] == default:
+                del values[name]
+        return values

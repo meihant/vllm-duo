@@ -95,6 +95,7 @@ class InputBatch:
         self.is_spec_decode = is_spec_decode
         self.max_num_reqs = max_num_reqs
         self.max_model_len = max_model_len
+        self.reuse_token_ids = False
         self.max_num_batched_tokens = max_num_batched_tokens
         self.device = device
         self.pin_memory = pin_memory
@@ -323,15 +324,30 @@ class InputBatch:
         self.num_prompt_tokens[req_index] = num_prompt_tokens
         start_idx = num_prompt_tokens
         end_idx = start_idx + len(request.output_token_ids)
-        if request.prompt_token_ids is not None:
-            self.token_ids_cpu[req_index, :num_prompt_tokens] = request.prompt_token_ids
-            self.is_token_ids[req_index, :num_prompt_tokens] = True
+        # Private full-attention requests are append-only until eviction.
+        # Their public row can disappear while waiting in the large queue.
+        if self.reuse_token_ids and request.prompt_token_ids is not None and request.prompt_embeds is None:
+            cached = getattr(request, "_packed_prefix", None)
+            if cached is None or cached[1] > end_idx:
+                dense = np.empty(self.max_model_len, dtype=np.int32)
+                dense[:start_idx] = request.prompt_token_ids
+                copied = start_idx
+            else:
+                dense, copied = cached
+            dense[copied:end_idx] = request.output_token_ids[copied - start_idx:]
+            request._packed_prefix = (dense, end_idx)
+            self.token_ids_cpu[req_index, :end_idx] = dense[:end_idx]
+            self.is_token_ids[req_index, :end_idx] = True
         else:
-            self.is_token_ids[req_index, :num_prompt_tokens] = False
-        if request.prompt_embeds is not None:
-            self.req_prompt_embeds[req_index] = request.prompt_embeds
-        self.token_ids_cpu[req_index, start_idx:end_idx] = request.output_token_ids
-        self.is_token_ids[req_index, start_idx:end_idx] = True
+            if request.prompt_token_ids is not None:
+                self.token_ids_cpu[req_index, :num_prompt_tokens] = request.prompt_token_ids
+                self.is_token_ids[req_index, :num_prompt_tokens] = True
+            else:
+                self.is_token_ids[req_index, :num_prompt_tokens] = False
+            if request.prompt_embeds is not None:
+                self.req_prompt_embeds[req_index] = request.prompt_embeds
+            self.token_ids_cpu[req_index, start_idx:end_idx] = request.output_token_ids
+            self.is_token_ids[req_index, start_idx:end_idx] = True
         # Number of token ids in prompt (token_ids_cpu or prompt_embeds).
         # NOTE(woosuk): This may include spec decode tokens.
         self.num_tokens[req_index] = request.num_tokens

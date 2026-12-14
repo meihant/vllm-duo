@@ -1,4 +1,4 @@
-"""M2 passthrough scheduler hook."""
+"""Schedule public and private forwards with independent KV pools."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ logger = init_logger(__name__)
 
 
 class DualScheduler(Scheduler):
-    """A behavior-identical Scheduler that proves the custom hook is active."""
+    """Track lazy catch-up and queued large-model work."""
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -39,6 +39,7 @@ class DualScheduler(Scheduler):
         self.pending_large: dict[tuple[str, int], tuple[int, int]] = {}
         self.graced_head = None
         self.small_round = 0
+        self._private_pages: dict[str, tuple[list[int], ...]] = {}
         self.draining_large = False
         self.large_batch_gate = LargeBatchGate(
             min_batch_size=self.dual_model_config.large_min_batch_size,
@@ -101,6 +102,13 @@ class DualScheduler(Scheduler):
             pcp_world_size=self.pcp_world_size,
             hash_block_size=self.block_size,
         )
+        self._incremental_blocks = self.dual_model_config.incremental_blocks
+        if self._incremental_blocks:
+            from vllm.v1.kv_cache_interface import FullAttentionSpec
+            groups = large_kv_cache_config.kv_cache_groups
+            if (len(groups) != 1 or type(groups[0].kv_cache_spec) is not FullAttentionSpec
+                    or groups[0].kv_cache_spec.block_size != self.block_size):
+                self._incremental_blocks = False
         self.kv_cache_config = small_kv_cache_config
         if self.dual_model_config.large_prefix_cache:
             hash_fn = get_hash_fn_by_name(self.vllm_config.cache_config.prefix_caching_hash_algo)
@@ -114,7 +122,7 @@ class DualScheduler(Scheduler):
             max_model_len=self.max_model_len,
             enable_caching=False,
             use_eagle=False,
-            log_stats=False,
+            log_stats=self.log_stats,
             enable_kv_cache_events=False,
             dcp_world_size=self.dcp_world_size,
             pcp_world_size=self.pcp_world_size,
@@ -150,6 +158,7 @@ class DualScheduler(Scheduler):
     def _free_request(self, request):
         if self.dual_model_config.large_prefix_cache:
             self.large_kv_cache_manager.free(request)
+        self._private_pages.pop(request.request_id, None)
         return super()._free_request(request)
 
     def _preempt_request(self, request, timestamp):
@@ -157,6 +166,7 @@ class DualScheduler(Scheduler):
             rid = request.request_id
             self.large_kv_cache_manager.free(request)
             self.large_num_computed_tokens.pop(rid, None)
+            self._private_pages.pop(rid, None)
             self.pending_large.pop((rid, request.num_output_tokens), None)
         super()._preempt_request(request, timestamp)
 
@@ -230,6 +240,12 @@ class DualScheduler(Scheduler):
             reservation = history_len if learned else large_delta
             if self.dual_model_config.large_prefix_cache:
                 reservation = 0  # Acquire private pages only once an 8B flush is scheduled.
+            # Full-attention private pages remain reserved through small-only
+            # rounds. Publish a new snapshot only on crossing a block boundary.
+            incremental = self._incremental_blocks
+            pages = self._private_pages.get(req_id) if incremental else None
+            if pages and len(pages[0]) * self.block_size >= history_len:
+                reservation = 0
             if reservation:
                 large_view = RequestProgressView(request, large_before)
                 new_large_blocks = self.large_kv_cache_manager.allocate_slots(
@@ -253,9 +269,15 @@ class DualScheduler(Scheduler):
                         self.large_kv_cache_manager.num_kv_cache_groups
                     )
                 )
-            large_block_ids = self.large_kv_cache_manager.get_blocks(
-                req_id
-            ).get_block_ids()
+            if incremental:
+                if pages is None:
+                    pages = self.large_kv_cache_manager.get_blocks(req_id).get_block_ids()
+                elif reservation:
+                    pages = (pages[0] + large_new_block_ids[0],)
+                self._private_pages[req_id] = pages
+                large_block_ids = pages
+            else:
+                large_block_ids = self.large_kv_cache_manager.get_blocks(req_id).get_block_ids()
             metadata[req_id] = DualStepMetadata(
                 route=route,
                 output_index=output_index,

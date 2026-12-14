@@ -26,12 +26,20 @@ and an OpenAI-compatible server with the same configuration. The setup below use
 Qwen3-0.6B and Qwen3-8B. For CITER and Co-LLM, see the [32B setup](docs/supported_routers.md#citer).
 Co-LLM also requires its trained small model.
 
-## Environment setup
+## Conda setup
 
-The six local router checks used Linux on NVIDIA GH200, Python 3.12,
-PyTorch 2.9.0+cu128, Transformers 4.57.6 and the vLLM 0.11.2 native
-extensions. Use the Python sources from this `v1.4` checkout for both
-`vllm` and `vllm_dual`. Make the model weights available locally.
+From the root of a fresh `v1.4` checkout on Linux with an NVIDIA GPU, run
+
+```bash
+conda create -n vllm-duo python=3.12 pip -y
+conda activate vllm-duo
+python -m pip install vllm==0.11.2 transformers==4.57.6
+cp -asn "$CONDA_PREFIX/lib/python3.12/site-packages/vllm/." vllm/
+```
+
+The last command links missing wheel files, including CUDA extensions. Run
+`python -m vllm_dual` from this checkout with the environment active so Python
+loads the local `vllm` and `vllm_dual` sources.
 
 For a first run with entropy routing, copy the example configuration.
 
@@ -41,7 +49,7 @@ cp examples/routers/entropy.json router.json
 
 For other policies, follow the [router instructions](docs/supported_routers.md)
 and copy the corresponding example configuration to `router.json`.
-Set `model` to the small-model path. Under `additional_config.dual_model`, set
+Set `model` to the local small-model path. Under `additional_config.dual_model`, set
 `large_model`, `router_type`, `router_source`, and `router_checkpoint` as needed.
 Run from the repository root. For the short check, set `enforce_eager` to
 `true`, `distributed_executor_backend` to `"uni"`, `max_model_len` and

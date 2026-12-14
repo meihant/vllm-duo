@@ -29,11 +29,12 @@ class CanaryMarginRouter(TokenRouter):
     """Canary native_three_margin: hidden state, top logits, candidate embedding."""
 
     def __init__(self, config, hidden_size, device, runner):
-        source = load_source(
-            config.router_source,
-            "hf_eval/code/all_states/comb_jellies/r2r_disagreement_head.py",
-            "_vllm_dual_canary_head",
-        )
+        adapter = "hf_eval/code/all_states/comb_jellies/r2r_disagreement_head.py"
+        root = Path(config.router_source).expanduser()
+        # Accept existing adapter roots as well as current Canary checkouts.
+        if not (root / adapter).is_file() and (root / "tools/vllm_duo" / adapter).is_file():
+            root = root / "tools/vllm_duo"
+        source = load_source(root, adapter, "_vllm_dual_canary_head")
         self.head, _ = source.load(config.router_checkpoint, device)
         if self.head.config["hidden_dim"] != hidden_size or self.head.include_entropy:
             raise ValueError(
