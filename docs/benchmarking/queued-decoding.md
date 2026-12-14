@@ -34,3 +34,26 @@ on validation data. Include questions per second, generated lengths and
 accuracy. Larger graph limits increase capture time and may use more memory.
 Changing batch shapes may change greedy outputs. A longer wait can also
 increase individual request latency.
+
+## Example for 32 concurrent requests
+
+This Python snippet updates an existing Canary engine configuration. Retain the
+model paths, router threshold, generation settings and cache sizes of your
+baseline. The large-model threshold counts uncached positions requested by
+the worker before optional private prefix-cache hits are applied.
+
+```python
+options.update(max_num_seqs=32, max_cudagraph_capture_size=512)
+options["additional_config"]["dual_model"].update(
+    queue_large=True,
+    queued_flush_positions=256,
+    queued_wait_rounds=2,
+    merge_route_readback=True,
+    trace_path=None,
+)
+```
+
+For the JSON runner, set the same keys at the corresponding levels.
+A graph limit of 512 requires a batch token budget of at least 512. The queue
+limit and graph limit serve different purposes. A long prompt or a single
+catch-up interval can exceed the queue trigger in one round.
