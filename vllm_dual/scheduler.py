@@ -123,7 +123,6 @@ class DualScheduler(Scheduler):
         if self.dual_model_config.large_prefix_cache:
             self.large_kv_cache_manager.free(request)
         self._private_pages.pop(request.request_id, None)
-        self.large_num_computed_tokens.pop(request.request_id, None)
         return super()._free_request(request)
 
     def _preempt_request(self, request, timestamp):
@@ -202,11 +201,7 @@ class DualScheduler(Scheduler):
                 if sync_large or route == LARGE
                 else 0
             )
-            # allocate_slots adds num_computed_tokens to its argument. Ask
-            # only for the missing suffix, even on a provisional small route.
-            reservation = history_len - large_before if learned else large_delta
-            if reservation < 0:
-                raise RuntimeError("Private KV progress exceeds public history")
+            reservation = history_len if learned else large_delta
             if self.dual_model_config.large_prefix_cache:
                 reservation = 0  # Acquire private pages only once an 8B flush is scheduled.
             # Full-attention private pages remain reserved through small-only
@@ -370,11 +365,6 @@ class DualScheduler(Scheduler):
             if flush:
                 self.graced_head = None
                 for key in flush:
-                    rid, _ = key
-                    # The worker has completed this history. Record the
-                    # boundary before the base scheduler appends the token.
-                    if rid in self.requests:
-                        self.large_num_computed_tokens[rid] = self.requests[rid].num_tokens
                     del self.pending_large[key]
                 for rid, (before, _, _) in getattr(scheduler_output, "dual_cache_pages", {}).items():
                     if before == 0:

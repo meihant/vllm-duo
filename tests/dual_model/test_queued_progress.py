@@ -123,7 +123,9 @@ def test_flushed_history_is_counted_once_across_private_page_boundaries():
     with patch.object(Scheduler, "update_from_output"):
         s.update_from_output(flush, Mock())
     assert not s.pending_large
-    assert s.large_num_computed_tokens == {"a": 16}
+    # The worker owns catch-up progress in queued mode. The scheduler
+    # reserves through the public history boundary from position zero.
+    assert not s.large_num_computed_tokens
 
     small = SchedulerOutput.make_empty()
     small.num_scheduled_tokens = {"a": 1}
@@ -132,8 +134,8 @@ def test_flushed_history_is_counted_once_across_private_page_boundaries():
     req.num_output_tokens = 1
     req.all_token_ids = range(17)
     step = s.schedule().dual_model_metadata["a"]
-    view, suffix = allocate.call_args.args
-    assert (view.num_computed_tokens, suffix) == (16, 1)
+    view, history = allocate.call_args.args
+    assert (view.num_computed_tokens, history) == (0, 17)
     assert step.large_block_ids == ([7, 8],)
     assert step.large_delta == 0
     req.all_token_ids = range(32)
