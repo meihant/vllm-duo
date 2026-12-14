@@ -43,10 +43,10 @@ baseline. The large-model threshold counts uncached positions requested by
 the worker before optional private prefix-cache hits are applied.
 
 ```python
-options.update(max_num_seqs=32, max_cudagraph_capture_size=512)
+options.update(max_num_seqs=32, max_cudagraph_capture_size=256)
 options["additional_config"]["dual_model"].update(
     queue_large=True,
-    queued_flush_positions=256,
+    queued_flush_positions=64,
     queued_wait_rounds=2,
     merge_route_readback=True,
     trace_path=None,
@@ -54,6 +54,10 @@ options["additional_config"]["dual_model"].update(
 ```
 
 For the JSON runner, set the same keys at the corresponding levels.
-A graph limit of 512 requires a batch token budget of at least 512. The queue
-limit and graph limit serve different purposes. A long prompt or a single
+For a throughput comparison, also try a capture limit of 512 and a flush
+threshold of 256 with the same two-round wait. Compare both completed requests
+per second and output tokens per second. The rankings can differ when
+generation lengths change.
+
+The graph limit must fit the batch token budget. A long prompt or a single
 catch-up interval can exceed the queue trigger in one round.
