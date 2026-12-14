@@ -35,7 +35,23 @@ accuracy. Larger graph limits increase capture time and may use more memory.
 Changing batch shapes may change greedy outputs. A longer wait can also
 increase individual request latency.
 
-## Example for 32 concurrent requests
+## Canary batch settings
+
+The following settings are starting points for Qwen3-0.6B and Qwen3-8B on
+one GH200. The two 32-request settings came from five passes over the same
+20 GSM8K validation prompts at router threshold 0.2. Check the results on
+your own workload before choosing between them.
+
+| Concurrent requests | Graph limit | Flush positions | Wait rounds | Goal |
+| ---: | ---: | ---: | ---: | --- |
+| 32 | 256 | 64 | 2 | More completed requests per second |
+| 32 | 512 | 256 | 2 | More generated tokens per second |
+| 128 | 1024 | 1024 | 2 | Starting point for sustained load |
+
+The table gives explicit overrides. The engine defaults above still apply
+when a caller omits the corresponding fields.
+
+### Example for 32 concurrent requests
 
 This Python snippet updates an existing Canary engine configuration. Retain the
 model paths, router threshold, generation settings and cache sizes of your
@@ -53,11 +69,9 @@ options["additional_config"]["dual_model"].update(
 )
 ```
 
-For the JSON runner, set the same keys at the corresponding levels.
-For a throughput comparison, also try a capture limit of 512 and a flush
-threshold of 256 with the same two-round wait. Compare both completed requests
-per second and output tokens per second. The rankings can differ when
-generation lengths change.
+For the JSON runner, set the same keys at the corresponding levels. For 128
+requests, change `max_num_seqs` to 128 and both `max_cudagraph_capture_size`
+and `queued_flush_positions` to 1024. Keep `queued_wait_rounds` at 2.
 
 The graph limit must fit the batch token budget. A long prompt or a single
 catch-up interval can exceed the queue trigger in one round.

@@ -28,18 +28,23 @@ Co-LLM also requires its trained small model.
 
 ## Conda setup
 
-From the root of a fresh `v1.4` checkout on Linux with an NVIDIA GPU, run
+Use Linux with an NVIDIA GPU. For a fresh checkout, run
 
 ```bash
+GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 --branch v1.4 https://github.com/meihant/vllm-duo.git
+cd vllm-duo
 conda create -n vllm-duo python=3.12 pip -y
 conda activate vllm-duo
 python -m pip install vllm==0.11.2 transformers==4.57.6
 cp -asn "$CONDA_PREFIX/lib/python3.12/site-packages/vllm/." vllm/
+export VLLM_ENABLE_V1_MULTIPROCESSING=0 VLLM_ATTENTION_BACKEND=FLASH_ATTN
 ```
 
-The last command links missing wheel files, including CUDA extensions. Run
+The `cp` command links missing wheel files, including CUDA extensions. Run
 `python -m vllm_dual` from this checkout with the environment active so Python
-loads the local `vllm` and `vllm_dual` sources.
+loads the local `vllm` and `vllm_dual` sources. To use this checkout from
+[Canary](https://github.com/meihant/canary_pub#inference), pass its absolute path
+to `inference.py --runtime`.
 
 For a first run with entropy routing, copy the example configuration.
 
@@ -63,7 +68,6 @@ explains how to set the large-model flush threshold, waiting time, and CUDA
 Graph capture size independently of request concurrency.
 
 ```bash
-export VLLM_ENABLE_V1_MULTIPROCESSING=0 VLLM_ATTENTION_BACKEND=FLASH_ATTN
 python -m vllm_dual run --config router.json \
   --prompt 'The capital of France is' --max-tokens 8 \
   --output-json artifacts/generation.json
