@@ -1,0 +1,133 @@
+{
+  "label": "B-replay.1",
+  "group": "B-replay",
+  "seconds": 469.70428593223915,
+  "output": 771875,
+  "tps": 1643.321176999762,
+  "questions": 256,
+  "accuracy": 0.5859375,
+  "gpu": 96.13378781423093,
+  "joules": 186785.68890471358,
+  "J1k": 241.9895564757423,
+  "power_dt_max": 0.20044549694284797,
+  "peak_mib": 53855.3125,
+  "torch_peak": 50.97265625,
+  "finish": {
+    "length": 256
+  },
+  "lengths": {
+    "min": 344.0,
+    "p10": 703.0,
+    "median": 1990.5,
+    "p90": 7672.0,
+    "p95": 7917.25,
+    "max": 8072.0,
+    "mean": 3015.13671875
+  },
+  "ratio": 1.0,
+  "last_large": {
+    "min": 344.0,
+    "p10": 703.0,
+    "median": 1990.5,
+    "p90": 7672.0,
+    "p95": 7917.25,
+    "max": 8072.0,
+    "mean": 3015.13671875
+  },
+  "never": 0,
+  "initial": {
+    "large": 14042
+  },
+  "final": {
+    "free": {
+      "large": 14042
+    },
+    "runner_refs": {
+      "large": 0
+    },
+    "pending": [
+      0,
+      0
+    ],
+    "scheduler": 0,
+    "worker": 0
+  },
+  "N": 284,
+  "V": 54,
+  "again": 230,
+  "maximum": 20,
+  "short": 91,
+  "resumed": 284,
+  "T": {
+    "large": 1308812
+  },
+  "U": {
+    "large": 828508
+  },
+  "R": {
+    "large": 480304
+  },
+  "old_large": 828508,
+  "unattributed": {},
+  "rollback": 0,
+  "APC": 0,
+  "blocked": {},
+  "fallback": 0,
+  "failed": {
+    "large.RUNNING": 284,
+    "large.PREEMPTED": 6719
+  },
+  "preempt_by_pool": {
+    "large": 284
+  },
+  "classes": {
+    "first": 540,
+    "single": 771335
+  },
+  "forwards": {
+    "large": 14921
+  },
+  "rows": {
+    "large": {
+      "mean": 51.730782119160914,
+      "p50": 38.0,
+      "p90": 128.0,
+      "peak": 256,
+      "min": 1
+    }
+  },
+  "positions": {
+    "large": {
+      "mean": 87.71610481871188,
+      "p50": 38.0,
+      "p90": 137.0,
+      "peak": 32590,
+      "min": 1
+    }
+  },
+  "active": {
+    "mean": 51.730782119160914,
+    "p50": 38.0,
+    "p90": 128.0,
+    "peak": 256,
+    "min": 1
+  },
+  "pending_peak": 0,
+  "pool_peak": {
+    "large": 14042
+  },
+  "recompute": {
+    "first": {
+      "small": 0,
+      "large": 83176
+    },
+    "again": {
+      "small": 0,
+      "large": 397128
+    },
+    "short": {
+      "small": 0,
+      "large": 137041
+    }
+  }
+}

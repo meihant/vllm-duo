@@ -1,0 +1,135 @@
+{
+  "label": "P8.replay.1",
+  "group": "P8",
+  "seconds": 255.7798891668208,
+  "output": 771875,
+  "tps": 3017.7313881646874,
+  "questions": 256,
+  "accuracy": 0.5859375,
+  "gpu": 93.36463223787167,
+  "joules": 109204.4471393375,
+  "J1k": 141.47944568659108,
+  "power_dt_max": 0.20062864292412996,
+  "peak_mib": 79479.3125,
+  "torch_peak": 75.9921875,
+  "finish": {
+    "length": 256
+  },
+  "lengths": {
+    "min": 344.0,
+    "p10": 703.0,
+    "median": 1990.5,
+    "p90": 7672.0,
+    "p95": 7917.25,
+    "max": 8072.0,
+    "mean": 3015.13671875
+  },
+  "ratio": 1.0,
+  "last_large": {
+    "min": 344.0,
+    "p10": 703.0,
+    "median": 1990.5,
+    "p90": 7672.0,
+    "p95": 7917.25,
+    "max": 8072.0,
+    "mean": 3015.13671875
+  },
+  "never": 0,
+  "initial": {
+    "large": 50971
+  },
+  "final": {
+    "free": {
+      "large": 50971
+    },
+    "runner_refs": {
+      "large": 0
+    },
+    "pending": [
+      0,
+      0
+    ],
+    "scheduler": 0,
+    "worker": 0
+  },
+  "logical": {
+    "large": 2102632883
+  },
+  "replay_overhead": {
+    "token_ns": 832511985
+  },
+  "plan_hash": "8e0ff8e0db6d239ae2f61c22ad1c0b73216cde01d144d1150a1d1708a8fe2107",
+  "N": 0,
+  "V": 0,
+  "again": 0,
+  "maximum": 0,
+  "short": 0,
+  "resumed": 0,
+  "T": {
+    "large": 828508
+  },
+  "U": {
+    "large": 828508
+  },
+  "R": {},
+  "old_large": 828508,
+  "unattributed": {},
+  "rollback": 0,
+  "APC": 0,
+  "blocked": {},
+  "fallback": 0,
+  "failed": {},
+  "preempt_by_pool": {
+    "large": 0
+  },
+  "classes": {
+    "first": 256,
+    "single": 771619
+  },
+  "forwards": {
+    "large": 8072
+  },
+  "rows": {
+    "large": {
+      "mean": 95.62376114965312,
+      "p50": 70.0,
+      "p90": 223.0,
+      "peak": 256,
+      "min": 1
+    }
+  },
+  "positions": {
+    "large": {
+      "mean": 102.63974231912785,
+      "p50": 70.0,
+      "p90": 223.0,
+      "peak": 32590,
+      "min": 1
+    }
+  },
+  "active": {
+    "mean": 95.62376114965312,
+    "p50": 70.0,
+    "p90": 223.0,
+    "peak": 256,
+    "min": 1
+  },
+  "pending_peak": 0,
+  "pool_peak": {
+    "large": 20981
+  },
+  "recompute": {
+    "first": {
+      "small": 0,
+      "large": 0
+    },
+    "again": {
+      "small": 0,
+      "large": 0
+    },
+    "short": {
+      "small": 0,
+      "large": 0
+    }
+  }
+}

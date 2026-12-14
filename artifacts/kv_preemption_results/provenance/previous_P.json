@@ -1,0 +1,30 @@
+{
+  "phase": "natural",
+  "start": 2356850.013450582,
+  "stop": 2357187.202478377,
+  "seconds": 337.18902779510245,
+  "joules": 133903.21399998665,
+  "output": 774057,
+  "tps": 2295.617402089271,
+  "input": 56889,
+  "large_output": 774057,
+  "large_history": 830690,
+  "finish": {
+    "stop": 235,
+    "length": 21
+  },
+  "small": {
+    "positions": 0,
+    "rows": 0,
+    "steps": 0,
+    "preempt": 0,
+    "new": 0
+  },
+  "large": {
+    "positions": 830690,
+    "rows": 774057,
+    "steps": 8072,
+    "preempt": 0,
+    "new": 256
+  }
+}

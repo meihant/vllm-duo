@@ -1,0 +1,18 @@
+kernel fingerprint mismatches 0 set()
+all shapes 149 calls per projection 11628
+gate A ms 4262.200071 B ms 4042.740132 saved ms 219.4599390000003 reduction % 5.148982575764222 positive-only ms 219.589387
+down A ms 2252.098121 B ms 2106.3787509999997 saved ms 145.71937000000025 reduction % 6.470382823964012 positive-only ms 146.22418100000002
+paired savings by round ms [367.4, 364.3, 365.1, 366.2, 365.0]
+q>256 shapes 117 calls per projection 5436
+gate A ms 3353.609493 B ms 3168.858726 saved ms 184.750767 reduction % 5.509012524732855 positive-only ms 184.81330099999997
+down A ms 1760.317591 B ms 1635.744405 saved ms 124.57318600000008 reduction % 7.076744937215143 positive-only ms 125.04159200000001
+paired savings by round ms [311.8, 308.9, 309.2, 310.4, 309.2]
+padding>256 291 rows in 39 batches
+max relative rms 0.0004374232667032629 0.0004374232667032629
+{'m': 4087, 'graph': False, 'q_min': 4087, 'q_max': 4087, 'batches': 1, 'large_batches': 1, 'padded_rows': 0, 'calls': 36, 'trace_gate_ms': 79.54, 'trace_down_ms': 47.68, 'gate_match': True, 'gate_A_us': 2339.33, 'gate_B_us': 2339.68, 'gate_saved_ms': -0.01, 'down_match': True, 'down_A_us': 1373.46, 'down_B_us': 1136.7, 'down_saved_ms': 8.52}
+{'m': 3977, 'graph': False, 'q_min': 3977, 'q_max': 3977, 'batches': 1, 'large_batches': 1, 'padded_rows': 0, 'calls': 36, 'trace_gate_ms': 78.91, 'trace_down_ms': 47.49, 'gate_match': True, 'gate_A_us': 2315.73, 'gate_B_us': 2316.28, 'gate_saved_ms': -0.02, 'down_match': True, 'down_A_us': 1356.67, 'down_B_us': 1131.18, 'down_saved_ms': 8.12}
+{'m': 3702, 'graph': False, 'q_min': 3702, 'q_max': 3702, 'batches': 1, 'large_batches': 1, 'padded_rows': 0, 'calls': 36, 'trace_gate_ms': 81.76, 'trace_down_ms': 43.34, 'gate_match': True, 'gate_A_us': 2393.54, 'gate_B_us': 2171.9, 'gate_saved_ms': 7.98, 'down_match': True, 'down_A_us': 1248.25, 'down_B_us': 1016.43, 'down_saved_ms': 8.35}
+{'m': 3775, 'graph': False, 'q_min': 3775, 'q_max': 3775, 'batches': 1, 'large_batches': 1, 'padded_rows': 0, 'calls': 36, 'trace_gate_ms': 74.06, 'trace_down_ms': 43.61, 'gate_match': True, 'gate_A_us': 2194.78, 'gate_B_us': 2195.61, 'gate_saved_ms': -0.03, 'down_match': True, 'down_A_us': 1256.32, 'down_B_us': 1070.6, 'down_saved_ms': 6.69}
+{'m': 432, 'graph': True, 'q_min': 418, 'q_max': 429, 'batches': 7, 'large_batches': 7, 'padded_rows': 64, 'calls': 252, 'trace_gate_ms': 73.07, 'trace_down_ms': 41.37, 'gate_match': True, 'gate_A_us': 304.77, 'gate_B_us': 295.09, 'gate_saved_ms': 2.44, 'down_match': True, 'down_A_us': 164.43, 'down_B_us': 165.06, 'down_saved_ms': -0.16}
+{'m': 3055, 'graph': False, 'q_min': 3055, 'q_max': 3055, 'batches': 1, 'large_batches': 1, 'padded_rows': 0, 'calls': 36, 'trace_gate_ms': 60.31, 'trace_down_ms': 37.52, 'gate_match': True, 'gate_A_us': 1789.75, 'gate_B_us': 1788.6, 'gate_saved_ms': 0.04, 'down_match': True, 'down_A_us': 1069.69, 'down_B_us': 850.47, 'down_saved_ms': 7.89}
+{'m': 767, 'graph': False, 'q_min': 767, 'q_max': 767, 'batches': 3, 'large_batches': 3, 'padded_rows': 0, 'calls': 108, 'trace_gate_ms': 54.57, 'trace_down_ms': 30.88, 'gate_match': True, 'gate_A_us': 530.7, 'gate_B_us': 476.23, 'gate_saved_ms': 5.88, 'down_match': True, 'down_A_us': 291.66, 'down_B_us': 280.73, 'down_saved_ms': 1.18}

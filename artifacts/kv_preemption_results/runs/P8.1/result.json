@@ -1,0 +1,129 @@
+{
+  "label": "P8.1",
+  "group": "P8",
+  "seconds": 249.85401216102764,
+  "output": 775996,
+  "tps": 3105.7976347399244,
+  "questions": 256,
+  "accuracy": 0.63671875,
+  "gpu": 94.33787029623699,
+  "joules": 106072.39945152315,
+  "J1k": 136.691941004236,
+  "power_dt_max": 0.20027086604386568,
+  "peak_mib": 79479.3125,
+  "torch_peak": 75.9921875,
+  "finish": {
+    "stop": 234,
+    "length": 22
+  },
+  "lengths": {
+    "min": 379.0,
+    "p10": 789.0,
+    "median": 2401.5,
+    "p90": 7320.0,
+    "p95": 7889.75,
+    "max": 8072.0,
+    "mean": 3031.234375
+  },
+  "ratio": 1.0,
+  "last_large": {
+    "min": 379.0,
+    "p10": 789.0,
+    "median": 2401.5,
+    "p90": 7320.0,
+    "p95": 7889.75,
+    "max": 8072.0,
+    "mean": 3031.234375
+  },
+  "never": 0,
+  "initial": {
+    "large": 50971
+  },
+  "final": {
+    "free": {
+      "large": 50971
+    },
+    "runner_refs": {
+      "large": 0
+    },
+    "pending": [
+      0,
+      0
+    ],
+    "scheduler": 0,
+    "worker": 0
+  },
+  "N": 0,
+  "V": 0,
+  "again": 0,
+  "maximum": 0,
+  "short": 0,
+  "resumed": 0,
+  "T": {
+    "large": 832629
+  },
+  "U": {
+    "large": 832629
+  },
+  "R": {},
+  "old_large": 832629,
+  "unattributed": {},
+  "rollback": 0,
+  "APC": 0,
+  "blocked": {},
+  "fallback": 0,
+  "failed": {},
+  "preempt_by_pool": {
+    "large": 0
+  },
+  "classes": {
+    "first": 256,
+    "single": 775740
+  },
+  "forwards": {
+    "large": 8072
+  },
+  "rows": {
+    "large": {
+      "mean": 96.13429137760158,
+      "p50": 68.0,
+      "p90": 229.0,
+      "peak": 256,
+      "min": 1
+    }
+  },
+  "positions": {
+    "large": {
+      "mean": 103.15027254707631,
+      "p50": 68.0,
+      "p90": 229.0,
+      "peak": 32590,
+      "min": 1
+    }
+  },
+  "active": {
+    "mean": 96.13429137760158,
+    "p50": 68.0,
+    "p90": 229.0,
+    "peak": 256,
+    "min": 1
+  },
+  "pending_peak": 0,
+  "pool_peak": {
+    "large": 21522
+  },
+  "recompute": {
+    "first": {
+      "small": 0,
+      "large": 0
+    },
+    "again": {
+      "small": 0,
+      "large": 0
+    },
+    "short": {
+      "small": 0,
+      "large": 0
+    }
+  }
+}

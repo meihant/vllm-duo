@@ -1,0 +1,26 @@
+4556214154ac4ecc25c7aee0377188f0acca0a0a
+5807d0b85c187b17706e5b739c202cd7c553192b
+ benchmarks/benchmark_grpo_router.py |  17 ++++++
+ benchmarks/grpo_batch_experiment.py | 114 ++++++++++++++++++++++++++++++++----
+ docs/benchmarking/grpo-router.md    |  30 +++++++++-
+ tests/dual_model/test_batch_gate.py |  30 ++++++++++
+ vllm_dual/__main__.py               |   5 ++
+ vllm_dual/config.py                 |  18 +++++-
+ vllm_dual/scheduler.py              |  58 +++++++++++++++++-
+ vllm_dual/worker.py                 |  51 +++++++++++++---
+ 8 files changed, 297 insertions(+), 26 deletions(-)
+ M benchmarks/benchmark_grpo_router.py
+ M benchmarks/grpo_batch_experiment.py
+ M docs/benchmarking/grpo-router.md
+ M tests/dual_model/test_batch_gate.py
+ M vllm_dual/__main__.py
+ M vllm_dual/config.py
+ M vllm_dual/scheduler.py
+ M vllm_dual/worker.py
+?? benchmarks/benchmark_8b_known_tokens.py
+?? benchmarks/benchmark_margin_zero.py
+?? benchmarks/margin_diagnostics.py
+?? benchmarks/margin_readback_audit.py
+?? tests/dual_model/test_queued_progress.py
+?? vllm_dual/fused_margin.py
+?? vllm_dual/margin_router.py

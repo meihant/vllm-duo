@@ -46,6 +46,13 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--questions", type=Path, default=Path("artifacts/grpo-v100/questions.json"))
     parser.add_argument("--batch", type=int, help="Run the fixed-request large-batch experiment")
+    parser.add_argument("--output-tokens", type=int, help="Fixed output length per request with --batch (default: 32)")
+    parser.add_argument("--kv-budget-gib", type=int,
+                        help="Cap total FP16 KV GiB with --batch; allow native recompute preemption")
+    parser.add_argument("--shared-prompt-prefix", action="store_true",
+                        help="Replace each synthetic prompt's first 96 tokens with those of row zero")
+    parser.add_argument("--large-prefix-cache", action="store_true",
+                        help="Reuse prompt blocks with native 8B APC or V2's private 8B cache")
     parser.add_argument("--workload", choices=("synthetic", "gsm8k", "check"), default="synthetic")
     parser.add_argument("--queue-large", action="store_true",
                         help="Use the V2 pending queue in an online GRPO run")
@@ -55,6 +62,16 @@ def main():
     args = parser.parse_args()
     if args.merge_route_readback and (args.mode != "grpo" or not args.queue_large):
         parser.error("--merge-route-readback requires grpo --queue-large")
+    if args.kv_budget_gib is not None and (args.kv_budget_gib < 1 or not args.batch):
+        parser.error("--kv-budget-gib requires a positive budget and --batch")
+    if args.output_tokens is not None and (args.output_tokens < 1 or args.batch is None):
+        parser.error("--output-tokens requires --batch and a positive length")
+    if args.shared_prompt_prefix and (not args.batch or args.workload != "synthetic"):
+        parser.error("--shared-prompt-prefix requires a synthetic --batch run")
+    if args.large_prefix_cache and not (
+        args.batch and (args.mode == "large" or (args.mode == "grpo" and args.queue_large))
+    ):
+        parser.error("--large-prefix-cache requires --batch with large or queued grpo")
     if args.batch is not None:
         if __package__:
             from .grpo_batch_experiment import run

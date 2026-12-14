@@ -1,0 +1,2014 @@
+{
+  "reference": "A.1",
+  "token_diff": 213,
+  "route_diff": 221,
+  "earliest_token": 725,
+  "earliest_route": 720,
+  "changed": 221,
+  "wrong_to_right": 16,
+  "right_to_wrong": 17,
+  "token_delta": 9313,
+  "details": [
+    {
+      "id": 10685,
+      "index": 0,
+      "token": 822,
+      "route": 823,
+      "delta": -158,
+      "was": 0,
+      "now": 1
+    },
+    {
+      "id": 1920,
+      "index": 1,
+      "token": 807,
+      "route": 807,
+      "delta": -203,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 483,
+      "index": 2,
+      "token": 862,
+      "route": 862,
+      "delta": -3,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 4638,
+      "index": 3,
+      "token": 938,
+      "route": 938,
+      "delta": 61,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 4138,
+      "index": 4,
+      "token": 1217,
+      "route": 980,
+      "delta": -1715,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 3780,
+      "index": 5,
+      "token": 1196,
+      "route": 834,
+      "delta": 237,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 2387,
+      "index": 6,
+      "token": 959,
+      "route": 964,
+      "delta": 754,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 1774,
+      "index": 7,
+      "token": 1205,
+      "route": 1111,
+      "delta": -924,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 11309,
+      "index": 8,
+      "token": 1246,
+      "route": 1171,
+      "delta": 1693,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 9124,
+      "index": 9,
+      "token": 796,
+      "route": 796,
+      "delta": 70,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 1515,
+      "index": 10,
+      "token": 834,
+      "route": 834,
+      "delta": -424,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 9865,
+      "index": 11,
+      "token": 842,
+      "route": 842,
+      "delta": -1305,
+      "was": 1,
+      "now": 0
+    },
+    {
+      "id": 595,
+      "index": 13,
+      "token": 980,
+      "route": 975,
+      "delta": 225,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 563,
+      "index": 14,
+      "token": 1112,
+      "route": 844,
+      "delta": -1181,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 1627,
+      "index": 15,
+      "token": 795,
+      "route": 748,
+      "delta": -688,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 3705,
+      "index": 16,
+      "token": 1066,
+      "route": 1047,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 3934,
+      "index": 17,
+      "token": 901,
+      "route": 901,
+      "delta": 102,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 10057,
+      "index": 19,
+      "token": null,
+      "route": 811,
+      "delta": 0,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 9384,
+      "index": 21,
+      "token": null,
+      "route": 886,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 3378,
+      "index": 22,
+      "token": 917,
+      "route": 770,
+      "delta": 561,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 11956,
+      "index": 23,
+      "token": 884,
+      "route": 887,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 10860,
+      "index": 24,
+      "token": 1152,
+      "route": 790,
+      "delta": -682,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 11714,
+      "index": 25,
+      "token": 786,
+      "route": 786,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 9117,
+      "index": 26,
+      "token": 881,
+      "route": 797,
+      "delta": 133,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 7042,
+      "index": 27,
+      "token": 852,
+      "route": 853,
+      "delta": -403,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 3734,
+      "index": 28,
+      "token": 1222,
+      "route": 1129,
+      "delta": 342,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 7542,
+      "index": 29,
+      "token": 934,
+      "route": 935,
+      "delta": -910,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 9845,
+      "index": 30,
+      "token": 896,
+      "route": 896,
+      "delta": -65,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 4689,
+      "index": 31,
+      "token": 775,
+      "route": 776,
+      "delta": 113,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 177,
+      "index": 32,
+      "token": 765,
+      "route": 766,
+      "delta": 807,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 11662,
+      "index": 34,
+      "token": 969,
+      "route": 875,
+      "delta": -3173,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 7094,
+      "index": 35,
+      "token": 1226,
+      "route": 842,
+      "delta": 6,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 4684,
+      "index": 37,
+      "token": null,
+      "route": 853,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 2655,
+      "index": 38,
+      "token": 834,
+      "route": 795,
+      "delta": 438,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 3648,
+      "index": 39,
+      "token": 838,
+      "route": 838,
+      "delta": -447,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 5665,
+      "index": 40,
+      "token": 748,
+      "route": 747,
+      "delta": 291,
+      "was": 0,
+      "now": 1
+    },
+    {
+      "id": 1769,
+      "index": 41,
+      "token": 859,
+      "route": 860,
+      "delta": 2519,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 1611,
+      "index": 42,
+      "token": 766,
+      "route": 766,
+      "delta": 396,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 6388,
+      "index": 43,
+      "token": 728,
+      "route": 731,
+      "delta": -560,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 1677,
+      "index": 44,
+      "token": 783,
+      "route": 778,
+      "delta": 298,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 6041,
+      "index": 45,
+      "token": 792,
+      "route": 762,
+      "delta": 204,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 5791,
+      "index": 46,
+      "token": 734,
+      "route": 737,
+      "delta": 359,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 10087,
+      "index": 47,
+      "token": 806,
+      "route": 806,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 4464,
+      "index": 48,
+      "token": 822,
+      "route": 822,
+      "delta": 796,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 788,
+      "index": 49,
+      "token": 879,
+      "route": 870,
+      "delta": -211,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 12180,
+      "index": 50,
+      "token": 853,
+      "route": 826,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 8974,
+      "index": 52,
+      "token": 882,
+      "route": 884,
+      "delta": -1517,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 2145,
+      "index": 53,
+      "token": 1051,
+      "route": 815,
+      "delta": -514,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 6364,
+      "index": 54,
+      "token": 814,
+      "route": 814,
+      "delta": 167,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 9233,
+      "index": 56,
+      "token": 986,
+      "route": 1007,
+      "delta": -1060,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 4942,
+      "index": 57,
+      "token": 780,
+      "route": 781,
+      "delta": -6,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 10504,
+      "index": 58,
+      "token": 766,
+      "route": 764,
+      "delta": -247,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 6086,
+      "index": 60,
+      "token": 756,
+      "route": 756,
+      "delta": 25,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 9649,
+      "index": 61,
+      "token": 1281,
+      "route": 986,
+      "delta": -1105,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 11767,
+      "index": 63,
+      "token": 931,
+      "route": 933,
+      "delta": 5294,
+      "was": 0,
+      "now": 1
+    },
+    {
+      "id": 1222,
+      "index": 64,
+      "token": 802,
+      "route": 802,
+      "delta": 384,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 827,
+      "index": 65,
+      "token": 831,
+      "route": 834,
+      "delta": 971,
+      "was": 1,
+      "now": 0
+    },
+    {
+      "id": 11051,
+      "index": 66,
+      "token": 816,
+      "route": 751,
+      "delta": -93,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 3856,
+      "index": 67,
+      "token": 807,
+      "route": 807,
+      "delta": 1022,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 1394,
+      "index": 69,
+      "token": 790,
+      "route": 791,
+      "delta": -549,
+      "was": 0,
+      "now": 1
+    },
+    {
+      "id": 3937,
+      "index": 70,
+      "token": 895,
+      "route": 847,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 1749,
+      "index": 71,
+      "token": 767,
+      "route": 767,
+      "delta": 521,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 6391,
+      "index": 72,
+      "token": 857,
+      "route": 814,
+      "delta": 17,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 4686,
+      "index": 73,
+      "token": 806,
+      "route": 730,
+      "delta": -96,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 10623,
+      "index": 75,
+      "token": 853,
+      "route": 833,
+      "delta": 95,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 6138,
+      "index": 76,
+      "token": 803,
+      "route": 720,
+      "delta": -5,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 2780,
+      "index": 77,
+      "token": 809,
+      "route": 811,
+      "delta": -28,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 5979,
+      "index": 79,
+      "token": 956,
+      "route": 862,
+      "delta": -153,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 3553,
+      "index": 80,
+      "token": 943,
+      "route": 928,
+      "delta": 278,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 11201,
+      "index": 81,
+      "token": 852,
+      "route": 855,
+      "delta": 9,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 11722,
+      "index": 83,
+      "token": 905,
+      "route": 804,
+      "delta": -2076,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 11422,
+      "index": 84,
+      "token": 868,
+      "route": 868,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 10830,
+      "index": 85,
+      "token": 786,
+      "route": 787,
+      "delta": 375,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 1253,
+      "index": 86,
+      "token": 797,
+      "route": 795,
+      "delta": 2356,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 10179,
+      "index": 87,
+      "token": 1051,
+      "route": 821,
+      "delta": 2949,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 10611,
+      "index": 88,
+      "token": 885,
+      "route": 810,
+      "delta": 3498,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 8940,
+      "index": 90,
+      "token": 1027,
+      "route": 936,
+      "delta": -8,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 12171,
+      "index": 91,
+      "token": 892,
+      "route": 893,
+      "delta": -1080,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 4136,
+      "index": 92,
+      "token": 888,
+      "route": 806,
+      "delta": 2406,
+      "was": 1,
+      "now": 0
+    },
+    {
+      "id": 7756,
+      "index": 94,
+      "token": 828,
+      "route": 829,
+      "delta": -1911,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 4554,
+      "index": 96,
+      "token": 1160,
+      "route": 1150,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 11498,
+      "index": 98,
+      "token": 852,
+      "route": 831,
+      "delta": 156,
+      "was": 1,
+      "now": 0
+    },
+    {
+      "id": 3721,
+      "index": 100,
+      "token": 786,
+      "route": 786,
+      "delta": -3050,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 11439,
+      "index": 101,
+      "token": 991,
+      "route": 847,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 994,
+      "index": 103,
+      "token": 904,
+      "route": 890,
+      "delta": 2652,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 3875,
+      "index": 104,
+      "token": 875,
+      "route": 875,
+      "delta": 8,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 600,
+      "index": 105,
+      "token": 886,
+      "route": 887,
+      "delta": 1835,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 5310,
+      "index": 106,
+      "token": 798,
+      "route": 813,
+      "delta": -783,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 4518,
+      "index": 108,
+      "token": 916,
+      "route": 812,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 1166,
+      "index": 109,
+      "token": 821,
+      "route": 821,
+      "delta": 1047,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 3577,
+      "index": 110,
+      "token": 802,
+      "route": 802,
+      "delta": -129,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 9481,
+      "index": 111,
+      "token": 942,
+      "route": 852,
+      "delta": -52,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 11987,
+      "index": 112,
+      "token": 810,
+      "route": 791,
+      "delta": 47,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 3604,
+      "index": 114,
+      "token": 909,
+      "route": 872,
+      "delta": -43,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 10951,
+      "index": 115,
+      "token": 865,
+      "route": 866,
+      "delta": 1886,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 8366,
+      "index": 116,
+      "token": null,
+      "route": 849,
+      "delta": 0,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 6647,
+      "index": 117,
+      "token": 787,
+      "route": 787,
+      "delta": 25,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 10742,
+      "index": 118,
+      "token": 807,
+      "route": 816,
+      "delta": -85,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 7700,
+      "index": 119,
+      "token": 933,
+      "route": 874,
+      "delta": 2544,
+      "was": 1,
+      "now": 0
+    },
+    {
+      "id": 2443,
+      "index": 120,
+      "token": 890,
+      "route": 892,
+      "delta": -515,
+      "was": 0,
+      "now": 1
+    },
+    {
+      "id": 4470,
+      "index": 121,
+      "token": 928,
+      "route": 929,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 2388,
+      "index": 122,
+      "token": 969,
+      "route": 856,
+      "delta": 46,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 4166,
+      "index": 123,
+      "token": 1029,
+      "route": 913,
+      "delta": 52,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 9019,
+      "index": 125,
+      "token": 926,
+      "route": 849,
+      "delta": -2061,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 4434,
+      "index": 126,
+      "token": 930,
+      "route": 930,
+      "delta": 504,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 9767,
+      "index": 127,
+      "token": 1037,
+      "route": 935,
+      "delta": -232,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 7190,
+      "index": 128,
+      "token": 821,
+      "route": 806,
+      "delta": -174,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 9750,
+      "index": 129,
+      "token": 1071,
+      "route": 1039,
+      "delta": 3487,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 6709,
+      "index": 130,
+      "token": 848,
+      "route": 848,
+      "delta": -1076,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 3716,
+      "index": 132,
+      "token": 973,
+      "route": 776,
+      "delta": -8,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 2367,
+      "index": 133,
+      "token": 826,
+      "route": 738,
+      "delta": -72,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 8535,
+      "index": 134,
+      "token": 1082,
+      "route": 896,
+      "delta": 2063,
+      "was": 1,
+      "now": 0
+    },
+    {
+      "id": 8271,
+      "index": 135,
+      "token": 1063,
+      "route": 822,
+      "delta": -231,
+      "was": 1,
+      "now": 0
+    },
+    {
+      "id": 1580,
+      "index": 136,
+      "token": 877,
+      "route": 874,
+      "delta": 119,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 848,
+      "index": 137,
+      "token": 965,
+      "route": 968,
+      "delta": -814,
+      "was": 1,
+      "now": 0
+    },
+    {
+      "id": 1892,
+      "index": 138,
+      "token": 864,
+      "route": 866,
+      "delta": 154,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 10485,
+      "index": 140,
+      "token": 801,
+      "route": 801,
+      "delta": 333,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 2733,
+      "index": 141,
+      "token": null,
+      "route": 751,
+      "delta": 0,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 11371,
+      "index": 142,
+      "token": 853,
+      "route": 868,
+      "delta": -558,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 7086,
+      "index": 143,
+      "token": 843,
+      "route": 830,
+      "delta": -31,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 9965,
+      "index": 144,
+      "token": 915,
+      "route": 915,
+      "delta": -1980,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 1121,
+      "index": 145,
+      "token": 753,
+      "route": 729,
+      "delta": -5,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 6468,
+      "index": 146,
+      "token": 906,
+      "route": 907,
+      "delta": -169,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 6416,
+      "index": 147,
+      "token": 811,
+      "route": 812,
+      "delta": 31,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 9957,
+      "index": 148,
+      "token": 796,
+      "route": 796,
+      "delta": 3045,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 7851,
+      "index": 149,
+      "token": 977,
+      "route": 977,
+      "delta": 35,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 8857,
+      "index": 150,
+      "token": 860,
+      "route": 861,
+      "delta": 1875,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 4246,
+      "index": 151,
+      "token": 1137,
+      "route": 987,
+      "delta": 0,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 11367,
+      "index": 154,
+      "token": 1206,
+      "route": 923,
+      "delta": 3133,
+      "was": 1,
+      "now": 0
+    },
+    {
+      "id": 12033,
+      "index": 155,
+      "token": 921,
+      "route": 922,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 1972,
+      "index": 156,
+      "token": 752,
+      "route": 752,
+      "delta": -475,
+      "was": 1,
+      "now": 0
+    },
+    {
+      "id": 11392,
+      "index": 157,
+      "token": 1045,
+      "route": 978,
+      "delta": 1561,
+      "was": 1,
+      "now": 0
+    },
+    {
+      "id": 8986,
+      "index": 158,
+      "token": 841,
+      "route": 841,
+      "delta": -70,
+      "was": 0,
+      "now": 1
+    },
+    {
+      "id": 4503,
+      "index": 159,
+      "token": 815,
+      "route": 815,
+      "delta": -99,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 10711,
+      "index": 160,
+      "token": 886,
+      "route": 889,
+      "delta": -31,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 5728,
+      "index": 161,
+      "token": 753,
+      "route": 753,
+      "delta": -105,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 1923,
+      "index": 162,
+      "token": 770,
+      "route": 770,
+      "delta": 906,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 4947,
+      "index": 163,
+      "token": 835,
+      "route": 835,
+      "delta": 20,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 7297,
+      "index": 164,
+      "token": 1013,
+      "route": 877,
+      "delta": 6,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 2701,
+      "index": 165,
+      "token": 725,
+      "route": 725,
+      "delta": -1,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 7616,
+      "index": 166,
+      "token": 821,
+      "route": 821,
+      "delta": 2636,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 123,
+      "index": 167,
+      "token": 767,
+      "route": 767,
+      "delta": 1304,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 12055,
+      "index": 168,
+      "token": 947,
+      "route": 878,
+      "delta": 727,
+      "was": 1,
+      "now": 0
+    },
+    {
+      "id": 12016,
+      "index": 169,
+      "token": 862,
+      "route": 864,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 4445,
+      "index": 170,
+      "token": 1055,
+      "route": 1058,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 8388,
+      "index": 171,
+      "token": 1172,
+      "route": 854,
+      "delta": 2,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 8504,
+      "index": 173,
+      "token": 893,
+      "route": 905,
+      "delta": 741,
+      "was": 0,
+      "now": 1
+    },
+    {
+      "id": 1838,
+      "index": 174,
+      "token": 853,
+      "route": 752,
+      "delta": -994,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 10449,
+      "index": 175,
+      "token": 783,
+      "route": 767,
+      "delta": 770,
+      "was": 0,
+      "now": 1
+    },
+    {
+      "id": 5029,
+      "index": 176,
+      "token": 958,
+      "route": 958,
+      "delta": -41,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 10176,
+      "index": 178,
+      "token": 1088,
+      "route": 960,
+      "delta": 67,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 3379,
+      "index": 179,
+      "token": 816,
+      "route": 822,
+      "delta": -15,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 6289,
+      "index": 180,
+      "token": 775,
+      "route": 765,
+      "delta": -214,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 2758,
+      "index": 181,
+      "token": 786,
+      "route": 791,
+      "delta": 51,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 9026,
+      "index": 182,
+      "token": 1033,
+      "route": 1034,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 8877,
+      "index": 183,
+      "token": 1034,
+      "route": 908,
+      "delta": 837,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 10007,
+      "index": 185,
+      "token": 946,
+      "route": 854,
+      "delta": -1138,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 8190,
+      "index": 187,
+      "token": 908,
+      "route": 910,
+      "delta": -137,
+      "was": 0,
+      "now": 1
+    },
+    {
+      "id": 392,
+      "index": 188,
+      "token": 852,
+      "route": 852,
+      "delta": 853,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 1928,
+      "index": 189,
+      "token": 783,
+      "route": 784,
+      "delta": -345,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 6108,
+      "index": 190,
+      "token": 972,
+      "route": 757,
+      "delta": 348,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 5180,
+      "index": 191,
+      "token": 870,
+      "route": 871,
+      "delta": -261,
+      "was": 1,
+      "now": 0
+    },
+    {
+      "id": 4048,
+      "index": 192,
+      "token": 1043,
+      "route": 1032,
+      "delta": 424,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 1029,
+      "index": 193,
+      "token": 966,
+      "route": 966,
+      "delta": 678,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 4071,
+      "index": 194,
+      "token": 1101,
+      "route": 1101,
+      "delta": -448,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 9484,
+      "index": 195,
+      "token": 966,
+      "route": 932,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 1375,
+      "index": 196,
+      "token": 804,
+      "route": 793,
+      "delta": 196,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 12216,
+      "index": 198,
+      "token": 1057,
+      "route": 980,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 8146,
+      "index": 199,
+      "token": 937,
+      "route": 938,
+      "delta": -1366,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 1216,
+      "index": 200,
+      "token": 776,
+      "route": 782,
+      "delta": -1821,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 8916,
+      "index": 201,
+      "token": 903,
+      "route": 903,
+      "delta": -625,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 2160,
+      "index": 202,
+      "token": 803,
+      "route": 803,
+      "delta": 294,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 2203,
+      "index": 203,
+      "token": 776,
+      "route": 776,
+      "delta": 461,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 11025,
+      "index": 204,
+      "token": 848,
+      "route": 757,
+      "delta": -148,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 7970,
+      "index": 205,
+      "token": 1119,
+      "route": 966,
+      "delta": -4157,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 9196,
+      "index": 206,
+      "token": 860,
+      "route": 811,
+      "delta": 39,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 2821,
+      "index": 207,
+      "token": 815,
+      "route": 798,
+      "delta": -142,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 4473,
+      "index": 208,
+      "token": 1119,
+      "route": 1120,
+      "delta": 15,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 8833,
+      "index": 209,
+      "token": 1216,
+      "route": 861,
+      "delta": -1714,
+      "was": 1,
+      "now": 0
+    },
+    {
+      "id": 10136,
+      "index": 210,
+      "token": 854,
+      "route": 855,
+      "delta": -502,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 7102,
+      "index": 211,
+      "token": 814,
+      "route": 817,
+      "delta": 68,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 3591,
+      "index": 212,
+      "token": 911,
+      "route": 911,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 9024,
+      "index": 213,
+      "token": 948,
+      "route": 830,
+      "delta": 3930,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 12184,
+      "index": 214,
+      "token": 897,
+      "route": 902,
+      "delta": -1339,
+      "was": 1,
+      "now": 0
+    },
+    {
+      "id": 11526,
+      "index": 215,
+      "token": 834,
+      "route": 834,
+      "delta": -5079,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 3416,
+      "index": 216,
+      "token": 734,
+      "route": 734,
+      "delta": 27,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 11905,
+      "index": 217,
+      "token": 828,
+      "route": 829,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 11225,
+      "index": 220,
+      "token": 1168,
+      "route": 882,
+      "delta": -6,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 6280,
+      "index": 221,
+      "token": null,
+      "route": 956,
+      "delta": 0,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 7355,
+      "index": 222,
+      "token": null,
+      "route": 780,
+      "delta": 0,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 8666,
+      "index": 223,
+      "token": 945,
+      "route": 951,
+      "delta": -121,
+      "was": 0,
+      "now": 1
+    },
+    {
+      "id": 7580,
+      "index": 224,
+      "token": 799,
+      "route": 801,
+      "delta": -1163,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 2081,
+      "index": 225,
+      "token": 799,
+      "route": 763,
+      "delta": 505,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 4187,
+      "index": 226,
+      "token": 887,
+      "route": 889,
+      "delta": 2377,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 3804,
+      "index": 227,
+      "token": 826,
+      "route": 794,
+      "delta": -213,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 1130,
+      "index": 228,
+      "token": 769,
+      "route": 770,
+      "delta": 514,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 417,
+      "index": 230,
+      "token": 906,
+      "route": 906,
+      "delta": 1054,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 9829,
+      "index": 231,
+      "token": 775,
+      "route": 779,
+      "delta": -126,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 9264,
+      "index": 232,
+      "token": 883,
+      "route": 883,
+      "delta": -441,
+      "was": 0,
+      "now": 1
+    },
+    {
+      "id": 3893,
+      "index": 233,
+      "token": 858,
+      "route": 860,
+      "delta": 755,
+      "was": 1,
+      "now": 0
+    },
+    {
+      "id": 9832,
+      "index": 234,
+      "token": 1165,
+      "route": 1166,
+      "delta": 386,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 3731,
+      "index": 235,
+      "token": 850,
+      "route": 851,
+      "delta": -1248,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 188,
+      "index": 236,
+      "token": 1060,
+      "route": 954,
+      "delta": -2702,
+      "was": 0,
+      "now": 1
+    },
+    {
+      "id": 1247,
+      "index": 237,
+      "token": 772,
+      "route": 728,
+      "delta": 122,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 11821,
+      "index": 238,
+      "token": 798,
+      "route": 798,
+      "delta": 2474,
+      "was": 1,
+      "now": 0
+    },
+    {
+      "id": 10545,
+      "index": 239,
+      "token": 950,
+      "route": 891,
+      "delta": 779,
+      "was": 0,
+      "now": 1
+    },
+    {
+      "id": 1044,
+      "index": 240,
+      "token": 850,
+      "route": 851,
+      "delta": -1479,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 3873,
+      "index": 241,
+      "token": 880,
+      "route": 882,
+      "delta": -8,
+      "was": 0,
+      "now": 1
+    },
+    {
+      "id": 1187,
+      "index": 242,
+      "token": 829,
+      "route": 829,
+      "delta": -1120,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 589,
+      "index": 243,
+      "token": null,
+      "route": 840,
+      "delta": 0,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 5561,
+      "index": 244,
+      "token": 796,
+      "route": 797,
+      "delta": -1709,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 1244,
+      "index": 245,
+      "token": 773,
+      "route": 774,
+      "delta": -3685,
+      "was": 0,
+      "now": 1
+    },
+    {
+      "id": 8610,
+      "index": 246,
+      "token": 852,
+      "route": 843,
+      "delta": 0,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 4023,
+      "index": 247,
+      "token": 966,
+      "route": 966,
+      "delta": -450,
+      "was": 0,
+      "now": 1
+    },
+    {
+      "id": 4694,
+      "index": 248,
+      "token": 727,
+      "route": 733,
+      "delta": 113,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 11181,
+      "index": 249,
+      "token": 786,
+      "route": 789,
+      "delta": -2,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 3631,
+      "index": 251,
+      "token": 829,
+      "route": 829,
+      "delta": 32,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 9023,
+      "index": 252,
+      "token": 1252,
+      "route": 888,
+      "delta": 72,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 2268,
+      "index": 253,
+      "token": 775,
+      "route": 778,
+      "delta": -20,
+      "was": 0,
+      "now": 0
+    },
+    {
+      "id": 12076,
+      "index": 254,
+      "token": 874,
+      "route": 874,
+      "delta": -1571,
+      "was": 1,
+      "now": 1
+    },
+    {
+      "id": 9544,
+      "index": 255,
+      "token": 784,
+      "route": 784,
+      "delta": 219,
+      "was": 1,
+      "now": 1
+    }
+  ],
+  "within_group": {
+    "reference": "R256.1",
+    "token_diff": 0,
+    "route_diff": 0,
+    "earliest_token": null,
+    "earliest_route": null,
+    "changed": 0,
+    "wrong_to_right": 0,
+    "right_to_wrong": 0,
+    "token_delta": 0,
+    "details": []
+  }
+}

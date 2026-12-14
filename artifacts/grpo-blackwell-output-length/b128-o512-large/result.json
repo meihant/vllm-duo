@@ -1,0 +1,99 @@
+{
+  "batch": 128,
+  "workload": "synthetic",
+  "requests": 512,
+  "input_sha256": "fc559156da64237461e621d68b8180ed6c2a8d74435bd3b7796763b3ea06232b",
+  "output_tokens": 512,
+  "total_output_tokens": 262144,
+  "large_prefix_cache": false,
+  "shared_prompt_prefix": false,
+  "hit_audit": {},
+  "mode": "large",
+  "queue_large": false,
+  "router_large_threshold": 0.6475,
+  "small_kv_bytes": 0,
+  "large_kv_bytes": 12084314112,
+  "max_model_len": 640,
+  "public_token_budget": 4096,
+  "runs": [
+    {
+      "rep": 0,
+      "output_sha256": "13ce1436fce80c81cb82a557f550eaff3250b764371a5c12950f1281bd3db10f",
+      "large_calls": 2052,
+      "large_outputs": 262144,
+      "large_history_tokens": 65024,
+      "peak_decode_rows": 128,
+      "peak_active_decode": 128,
+      "hit_positions": 0,
+      "first": {
+        "calls": 512,
+        "positions": 65536
+      },
+      "later_one": {
+        "calls": 261632,
+        "positions": 261632
+      },
+      "later_multi": {
+        "calls": 0,
+        "positions": 0
+      },
+      "large_positions": 327168,
+      "large_route_fraction": 1.0,
+      "seconds": 42.57505241804756,
+      "tok_s": 6157.220839706522
+    },
+    {
+      "rep": 1,
+      "output_sha256": "13ce1436fce80c81cb82a557f550eaff3250b764371a5c12950f1281bd3db10f",
+      "large_calls": 2052,
+      "large_outputs": 262144,
+      "large_history_tokens": 65024,
+      "peak_decode_rows": 128,
+      "peak_active_decode": 128,
+      "hit_positions": 0,
+      "first": {
+        "calls": 512,
+        "positions": 65536
+      },
+      "later_one": {
+        "calls": 261632,
+        "positions": 261632
+      },
+      "later_multi": {
+        "calls": 0,
+        "positions": 0
+      },
+      "large_positions": 327168,
+      "large_route_fraction": 1.0,
+      "seconds": 42.77398116898257,
+      "tok_s": 6128.5854820101
+    },
+    {
+      "rep": 2,
+      "output_sha256": "13ce1436fce80c81cb82a557f550eaff3250b764371a5c12950f1281bd3db10f",
+      "large_calls": 2052,
+      "large_outputs": 262144,
+      "large_history_tokens": 65024,
+      "peak_decode_rows": 128,
+      "peak_active_decode": 128,
+      "hit_positions": 0,
+      "first": {
+        "calls": 512,
+        "positions": 65536
+      },
+      "later_one": {
+        "calls": 261632,
+        "positions": 261632
+      },
+      "later_multi": {
+        "calls": 0,
+        "positions": 0
+      },
+      "large_positions": 327168,
+      "large_route_fraction": 1.0,
+      "seconds": 42.450210795970634,
+      "tok_s": 6175.328581051067
+    }
+  ],
+  "median_tok_s": 6157.220839706522
+}

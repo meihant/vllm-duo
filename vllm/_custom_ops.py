@@ -328,7 +328,8 @@ def rotary_embedding(
 def rms_norm(
     out: torch.Tensor, input: torch.Tensor, weight: torch.Tensor, epsilon: float
 ) -> None:
-    torch.ops._C.rms_norm(out, input, weight, epsilon)
+    # The vLLM 0.11.2 wheel flattens Q/K views in the CUDA kernel.
+    torch.ops._C.rms_norm(out, input.contiguous(), weight, epsilon)
 
 
 def fused_add_rms_norm(

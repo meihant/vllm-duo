@@ -1,0 +1,12 @@
+{
+  "committed": 781188,
+  "first": 200067,
+  "on": false,
+  "begin": 1797085615886641341,
+  "end": 1797085630652241090,
+  "last": 250055,
+  "dropped": 0,
+  "gpu_event_wait_seconds": 0,
+  "event_wait_calls": 0,
+  "window_seconds": 14.765599749
+}

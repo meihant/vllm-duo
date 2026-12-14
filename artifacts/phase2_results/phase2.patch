@@ -1,0 +1,850 @@
+--- a/runtime/vllm_dual/worker.py
++++ b/runtime/vllm_dual/worker.py
+@@ -101,6 +101,8 @@
+             # Copy before loading small: model loading populates the compilation
+             # config's static forward context with attention modules.
+             large_vllm_config = deepcopy(self.vllm_config)
++            if __import__('os').getenv("PHASE2_LARGE_BF16")=="1":
++                large_vllm_config.cache_config.cache_dtype='auto'
+             large_model_config = replace(
+                 large_vllm_config.model_config,
+                 model=self.dual_model_config.large_model,
+--- a/runtime/vllm_dual/scheduler.py
++++ b/runtime/vllm_dual/scheduler.py
+@@ -55,7 +55,7 @@
+             * 2
+             * large_hf_config.num_key_value_heads
+             * head_dim
+-            * (1 if self.vllm_config.cache_config.cache_dtype.startswith("fp8") else 2)
++            * (1 if self.vllm_config.cache_config.cache_dtype.startswith("fp8") and __import__("os").getenv("PHASE2_LARGE_BF16")!="1" else 2)
+             * self.block_size
+         )
+         large_num_blocks = (
+--- a/code/experiment.py
++++ b/code/experiment.py
+@@ -5,12 +5,15 @@
+ label=sys.argv[1]
+ group=label.split('.')[0]
+ pure=group in ('P','P8','P+','P-replay','B-replay')
+-fp8=group in ('F','P8')
++fp8=group in ('F','P8','F-cap')
++short='.short' in label
++mixed='.mix' in label
++os.environ['PHASE2_LARGE_BF16']='1' if mixed else '0'
+ detail='.diag' in label or group=='stress'
+ replay='replay' in label
+-root=Path('kv_lab/runs')/label
++root=Path('phase2/runs')/label
+ root.mkdir(exist_ok=True,parents=True)
+-sys.path.insert(0,str(Path('kv_lab/runtime').resolve()))
++sys.path.insert(0,str(Path('phase2/runtime').resolve()))
+ import torch, vllm, numpy as np
+ from vllm import LLM,SamplingParams
+ from transformers import AutoTokenizer
+@@ -61,7 +64,7 @@
+     rows=rows[:32];prompts=prompts[:32];lens=lens[:32]
+ engine=dict(model=large if pure else small,dtype='bfloat16',seed=42,max_model_len=8192,max_num_seqs=512,
+     max_num_batched_tokens=32768,kv_cache_memory_bytes=memory,enable_chunked_prefill=False,async_scheduling=False,
+-    enable_prefix_caching=False,generation_config='vllm',distributed_executor_backend='uni',enforce_eager=False)
++    enable_prefix_caching=False,generation_config='vllm',distributed_executor_backend='uni',enforce_eager='.eager' in label)
+ if fp8:engine.update(kv_cache_dtype='fp8',calculate_kv_scales=False)
+ if not pure:
+     engine.update(worker_cls='vllm_dual.worker.DualWorker',scheduler_cls='vllm_dual.scheduler.DualScheduler',
+@@ -83,8 +86,14 @@
+ runners={'large':w.model_runner} if pure else {'small':w.model_runner,'large':w.large_model_runner}
+ pools={'large':s.kv_cache_manager} if pure else {'small':s.kv_cache_manager,'large':s.large_kv_cache_manager}
+ def free():return {k:v.block_pool.get_num_free_blocks() for k,v in pools.items()}
++held_back={}
++if group=='F-cap' or (mixed and not short):
++    for k,m in pools.items():
++        b=m.block_pool
++        held_back[k]=b.get_new_blocks(free()[k]-dict(small=14042,large=14562)[k])
++    assert free()==dict(small=14042,large=14562)
+ initial=free()
+-cfg.update(implementation=inspect.getfile(type(s)),worker=inspect.getfile(type(w)),pools={},policy=str(s.policy),block_size=s.block_size,
++cfg.update(large_bf16=mixed,implementation=inspect.getfile(type(s)),worker=inspect.getfile(type(w)),pools={},policy=str(s.policy),block_size=s.block_size,
+            scheduled_budget=s.max_num_scheduled_tokens,graph=str(w.vllm_config.compilation_config.cudagraph_mode))
+ assert not s.scheduler_config.enable_chunked_prefill and not any(m.enable_caching for m in pools.values())
+ for k,m in pools.items():
+@@ -96,16 +105,17 @@
+     physical=sum(c.numel()*c.element_size() for c in caches)
+     block=(28 if k=='small' else 36)*2048*t.element_size()*s.block_size
+     assert physical==block*total,(physical,block,total)
+-    meta=dict(total=total,usable=initial[k],reserved=total-initial[k],positions=initial[k]*s.block_size,
++    meta=dict(total=total,usable=initial[k],held_back=len(held_back.get(k,[])),reserved=total-initial[k],positions=initial[k]*s.block_size,
+         bytes_per_block=block,tokens_per_block=s.block_size,physical_gib=physical/gib,storage=str(t.dtype),
+         logical=str(runner.kv_cache_dtype),shape=list(t.shape),backend=os.environ.get('VLLM_ATTENTION_BACKEND'))
+-    if fp8:
++    if fp8 and not (mixed and k=='large'):
+         assert t.element_size()==1 and runner.cache_config.cache_dtype.startswith('fp8')
+         scales=[]
+         for mod in runner.model.modules():
+             if hasattr(mod,'_k_scale') and hasattr(mod,'_v_scale'):
+                 scales.append([float(mod._k_scale),float(mod._v_scale)])
+         meta.update(scales=scales,scale_source='default, calculate_kv_scales=False, no quantized weights')
++    if mixed and k=='large': assert t.dtype==torch.bfloat16
+     cfg['pools'][k]=meta
+     print('POOL',k,meta)
+ if not pure:assert pools['small'].block_pool is not pools['large'].block_pool
+@@ -130,6 +140,10 @@
+ from hooks import Meter
+ meter=Meter(s,w,pools,runners,cfg,root,free)
+ meter.install()
++if short:
++    from diagnostic import Probe
++    probe=Probe(meter,root,rows)
++
+ # Identical state and smoke for each independent engine.
+ if group=='stress':
+     from stress import cancel
+@@ -144,23 +158,34 @@
+     SUMMARIES.clear()
+ sampling=[params(8192-n) for n in lens]
+ if group=='stress':sampling=[params(700,True) for n in lens]
++if short:
++    probe.run(llm,prompts,params,drain,label)
++    sys.exit(0)
+ if replay:
+     gold=records('kv_lab/runs/A.1/tokens.jsonl')
+     sampling=[params(len(x['tokens']),True) for x in gold]
+     meter.replay(gold)
++if '.oracle' in label:
++    import oracle
++    finish_oracle=oracle.install(meter,root)
++prof=None
+ if '.profile' in label:
+-    from profile_long import start_profile
+-    stop_profile=start_profile(w,runners,root)
++    from profile_long import Trace
++    prof=Trace(meter,root)
+ meter.begin()
+ torch.cuda.reset_peak_memory_stats()
+ torch.cuda.synchronize()
+ print('BEGIN',label)
++if replay:
++    import window
++    finish_windows=window.install(s,root,meter,prof)
+ start=time.monotonic()
+ outputs=llm.generate(prompts,sampling,use_tqdm=False)
+ torch.cuda.synchronize()
+ stop=time.monotonic()
+ meter.active=False
+-if '.profile' in label:stop_profile()
++if replay:finish_windows()
++if '.oracle' in label:finish_oracle()
+ print('END',label,stop-start)
+ write('window.json',[start,stop])
+ state=drain()
+--- a/code/hooks.py
++++ b/code/hooks.py
+@@ -1,4 +1,5 @@
+ """CPU-only measurement hooks for the single-GPU synchronous full-attention test."""
++import time
+ import gzip,json,statistics,math
+ from collections import Counter,defaultdict
+ import numpy as np
+@@ -148,15 +149,18 @@
+ 
+     def replay(self,gold):
+         # At the CPU readback boundary, before vLLM writes any sampled token.
++        self.cover=Counter()
+         routes=[bytes.fromhex(row['actions']) for row in gold]
+         def patch(runner):
+             native=runner._to_list
+             def forced(ids):
+                 out=native(ids)
++                begin=time.perf_counter_ns()
+                 for rid,tokens in zip(runner.input_batch.req_ids,out,strict=True):
+                     if tokens:
+                         pos=self.s.requests[rid].num_output_tokens
+                         tokens[0]=gold[self.order[rid]]['tokens'][pos]
++                self.cover["token_ns"]+=time.perf_counter_ns()-begin
+                 return out
+             runner._to_list=forced
+         for runner in self.runners.values():patch(runner)
+@@ -164,8 +168,10 @@
+             old=self.w._native_token_readback
+             def tags(tensor):
+                 out=old(tensor)
++                begin=time.perf_counter_ns()
+                 for rid,t in zip(self.w.model_runner.input_batch.req_ids,out,strict=True):
+                     t[0]=-2 if routes[self.order[rid]][self.s.requests[rid].num_output_tokens] else 0
++                self.cover["route_ns"]+=time.perf_counter_ns()-begin
+                 return out
+             self.w._native_token_readback=tags
+ 
+--- a/code/analyze.py
++++ b/code/analyze.py
+@@ -86,7 +86,17 @@
+         batch={step:(name,len(spans),n) for step,name,n,spans,_ in m.batches}
+         for i,r,w,p,free,n in m.steps:
+             out.writerow([i,r,w,p,free.get('small',0),free['large'],n,*batch.get(i,('',0,0))])
+-    return dict(N=len(events),V=len(last),again=len(events)-len(last),maximum=max(epoch.values(),default=0),
++    import hashlib
++    plan=hashlib.sha256()
++    lengths=Counter()
++    with gzip.open(m.root/'plan.jsonl.gz','wt',compresslevel=2) as f:
++        for step,name,n,spans,scheduled in m.batches:
++            ordered=[(m.order[rid],int(start),scheduled[rid]) for rid,start in spans]
++            line=json.dumps([step,name,n,ordered],separators=(',',':'))+'\n'
++            f.write(line)
++            plan.update(line.encode())
++            lengths[name]+=sum(int(start) for rid,start in spans)
++    return dict(logical=lengths,replay_overhead=getattr(m,'cover',{}),plan_hash=plan.hexdigest(),N=len(events),V=len(last),again=len(events)-len(last),maximum=max(epoch.values(),default=0),
+        short=sum(x['short'] for x in events),resumed=sum('restored' in e for e in events),
+        T=actual,U=unique,R=totals,old_large=old,unattributed=unknown,rollback=0,APC=0,
+        blocked=m.blocked,fallback=m.fallback,failed=m.fail,preempt_by_pool={pool:len(events)},
+--- a/code/env.sh
++++ b/code/env.sh
+@@ -5,18 +5,18 @@
+ export OMP_NUM_THREADS=4 VLLM_ENABLE_V1_MULTIPROCESSING=0 VLLM_ATTENTION_BACKEND=TRITON_ATTN HF_HUB_OFFLINE=1
+ export PYTHONPATH=$PWD/hf_eval/code/all_states
+ ulimit -c 0
+-mkdir -p kv_lab/runs
+-exec 9>kv_lab/lock
++mkdir -p phase2/runs
++exec 9>phase2/lock
+ flock -n 9 || exit 91
+ for label in "$@"; do
+-  run=kv_lab/runs/$label
++  run=phase2/runs/$label
+   mkdir -p "$run"
+   if test -s "$run/result.json"; then continue; fi
+   date; echo "Launching $label"
+   python -u gpu256/watch.py "$run/power.csv" 9>&- &
+   mon=$!
+   trap 'kill "$mon" 2>/dev/null || true' EXIT
+-  timeout 2100 python -u kv_lab/code/experiment.py "$label" >"$run/engine.log" 2>&1 || { tail -30 "$run/engine.log"; exit 1; }
++  timeout 2100 python -u phase2/code/experiment.py "$label" >"$run/engine.log" 2>&1 || { tail -30 "$run/engine.log"; exit 1; }
+   kill "$mon" 2>/dev/null || true
+   wait "$mon" 2>/dev/null || true
+   trap - EXIT
+--- a/code/activity.cpp
++++ b/code/activity.cpp
+@@ -7,7 +7,7 @@
+ #include <string>
+ #include <unordered_map>
+ 
+-static FILE *activity, *names;
++static FILE *activity, *names, *transfers, *launch;
+ static std::unordered_map<std::string, uint32_t> ids;
+ static std::mutex lock;
+ static size_t dropped;
+@@ -35,6 +35,27 @@
+     CUpti_Activity *record = nullptr;
+     CUptiResult status;
+     while ((status = cuptiActivityGetNextRecord(buf, valid, &record)) == CUPTI_SUCCESS) {
++        if (record->kind == CUPTI_ACTIVITY_KIND_MEMCPY) {
++            auto c = reinterpret_cast<CUpti_ActivityMemcpy6 *>(record);
++            uint64_t r[] = {c->start,c->end,c->copyKind,c->bytes,c->streamId};
++            fwrite(r,sizeof(r),1,transfers);
++        }
++        if (record->kind == CUPTI_ACTIVITY_KIND_MEMSET) {
++            auto c = reinterpret_cast<CUpti_ActivityMemset4 *>(record);
++            uint64_t r[] = {c->start,c->end,100,c->bytes,c->streamId};
++            fwrite(r,sizeof(r),1,transfers);
++        }
++        if (record->kind == CUPTI_ACTIVITY_KIND_DRIVER) {
++            auto api = reinterpret_cast<CUpti_ActivityAPI *>(record);
++            if (api->cbid==CUPTI_DRIVER_TRACE_CBID_cuLaunchKernel ||
++                api->cbid==CUPTI_DRIVER_TRACE_CBID_cuLaunchKernelEx ||
++                api->cbid==CUPTI_DRIVER_TRACE_CBID_cuGraphLaunch ||
++                api->cbid==CUPTI_DRIVER_TRACE_CBID_cuLaunchKernel_ptsz ||
++                api->cbid==CUPTI_DRIVER_TRACE_CBID_cuGraphLaunch_ptsz) {
++                uint64_t r[] = {api->start,api->end,api->cbid,api->threadId};
++                fwrite(r,sizeof(r),1,launch);
++            }
++        }
+         if (record->kind != CUPTI_ACTIVITY_KIND_CONCURRENT_KERNEL) continue;
+         auto k = reinterpret_cast<CUpti_ActivityKernel9 *>(record);
+         auto ins = ids.emplace(std::string(k->name), ids.size());
+@@ -50,12 +71,22 @@
+     dropped += lost;
+     free(buf);
+ }
++static CUpti_ActivityKind kinds[]={CUPTI_ACTIVITY_KIND_CONCURRENT_KERNEL,CUPTI_ACTIVITY_KIND_MEMCPY,CUPTI_ACTIVITY_KIND_MEMSET,CUPTI_ACTIVITY_KIND_DRIVER};
+ extern "C" void start_trace() {
+     activity = fopen("kernels.bin", "wb");
+     names = fopen("names.tsv", "w");
+-    if (!activity || !names) abort();
++    transfers = fopen("transfers.bin","wb");
++    launch = fopen("launch.bin","wb");
++    if (!activity || !names || !transfers || !launch) abort();
+     check(cuptiActivityRegisterCallbacks(request, complete));
+-    check(cuptiActivityEnable(CUPTI_ACTIVITY_KIND_CONCURRENT_KERNEL));
++}
++extern "C" void resume_trace() {
++    for (auto k:kinds) check(cuptiActivityEnable(k));
++}
++extern "C" void pause_trace() {
++    for (auto k:kinds) check(cuptiActivityDisable(k));
++    check(cuptiActivityFlushAll(0));
++    fflush(activity);fflush(names);fflush(transfers);fflush(launch);
+ }
+ extern "C" uint64_t now_ns() {
+     uint64_t t;
+@@ -63,9 +94,6 @@
+     return t;
+ }
+ extern "C" size_t finish_trace() {
+-    check(cuptiActivityDisable(CUPTI_ACTIVITY_KIND_CONCURRENT_KERNEL));
+-    check(cuptiActivityFlushAll(0));
+-    fclose(names);
+-    fclose(activity);
++    fclose(names);fclose(activity);fclose(transfers);fclose(launch);
+     return dropped;
+ }
+--- a/code/profile_long.py
++++ b/code/profile_long.py
+@@ -1,82 +1,112 @@
+-"""Independent CUPTI window in a natural long generation. No profiling in formal runs."""
+-import torch,time,ctypes,json,os,subprocess,sys
++"""Standalone CUPTI replay. Activity enabled only for three predeclared windows."""
++import torch,os,json,ctypes,gzip
+ from pathlib import Path
+-def start_profile(w,runners,root):
+-    from vllm.v1.worker.gpu_model_runner import GPUModelRunner
+-    s=next(iter(runners.values()))
+-    lib=ctypes.CDLL(str(Path('gpu256/activity.so').resolve()))
+-    lib.now_ns.restype=ctypes.c_uint64
+-    lib.finish_trace.restype=ctypes.c_size_t
+-    tags=[]
+-    syncs=[]
+-    state={'committed':0}
+-    torch.cuda._sleep(1)
+-    def mark(name):
+-        tags.append(name)
++
++class Trace:
++    def __init__(self,m,root):
++        self.root=root
++        self.m=m
++        self.on=False
++        self.tags=[]
++        self.host=[]
++        self.shapes=[]
++        self.metadata={}
++        self.phase=None
++        self.lib=ctypes.CDLL(str(Path('phase2/activity.so').resolve()))
++        self.lib.now_ns.restype=ctypes.c_uint64
++        self.lib.finish_trace.restype=ctypes.c_size_t
++        self.now=self.lib.now_ns
+         torch.cuda._sleep(1)
+-    def decorate(obj,name,category):
++        self.cpu(m.s,'schedule','scheduler',True)
++        self.cpu(m.s,'update_from_output','update')
++        if m.dual:self.stage(m.w.grpo_router,'decide','router')
++        for k,r in m.runners.items():self.install(k,r)
++        cwd=os.getcwd()
++        try:
++            os.chdir(root)
++            self.lib.start_trace()
++        finally:os.chdir(cwd)
++    def mark(self,tag):
++        self.tags.append([self.m.step,tag])
++        torch.cuda._sleep(1)
++    def cpu(self,obj,name,category,sched=False):
+         orig=getattr(obj,name)
+-        def wrapper(*args,**kwargs):
+-            if not state.get('on'):return orig(*args,**kwargs)
+-            mark(category)
+-            result=orig(*args,**kwargs)
+-            mark('other')
++        def capture(*a,**kw):
++            if not self.on:return orig(*a,**kw)
++            start=self.now()
++            result=orig(*a,**kw)
++            self.host.append([start,self.now(),self.m.step,category])
+             return result
+-        setattr(obj,name,wrapper)
+-    for name,r in runners.items():
+-        decorate(r,'execute_model',name)
+-        decorate(r,'sample_tokens','sampling')
+-    if len(runners)==2:decorate(w.grpo_router,'decide','router')
+-    # vLLM uses torch.Event for transfer_event. Its class is distinct
+-    # from torch.cuda.Event. Wrap only the existing token D2H events.
+-    transfers=[]
+-    class TimedTransfer:
+-        def __init__(self,event,kind):
+-            self.event=event
+-            self.kind=kind
+-        def __getattr__(self,key):
+-            return getattr(self.event,key)
+-        def synchronize(self):
+-            if not state.get('on'):return self.event.synchronize()
+-            start=time.perf_counter()
+-            ret=self.event.synchronize()
+-            syncs.append((self.kind,time.perf_counter()-start))
++        setattr(obj,name,capture)
++    def stage(self,obj,name,tag,runner=False):
++        orig=getattr(obj,name)
++        def wrap(*a,**kw):
++            if not self.on or (runner and not a[0].total_num_scheduled_tokens):return orig(*a,**kw)
++            before=self.phase
++            self.phase=tag
++            self.mark(tag)
++            t=self.now()
++            out=orig(*a,**kw)
++            self.host.append([t,self.now(),self.m.step,tag])
++            self.mark(before or 'other')
++            self.phase=before
++            return out
++        setattr(obj,name,wrap)
++    def install(self,k,r):
++        # Save host-side rows to allow a subsequent offline metadata experiment.
++        # Only the profiler records them. No device reads or waits.
++        orig_prepare=r._prepare_inputs
++        def prepare(o,scheduled,*a,**kw):
++            out=orig_prepare(o,scheduled,*a,**kw)
++            if self.m.dual:
++                n=o.total_num_scheduled_tokens
++                nr=len(scheduled)
++                tab=r.input_batch.block_table[0]
++                self.metadata[self.m.step]=(k,list(r.input_batch.req_ids),
++                    scheduled.copy(),r.positions.np[:n].copy(),tab.slot_mapping.np[:n].copy(),
++                    r.query_start_loc.np[:nr+1].copy(),r.seq_lens.np[:nr].copy(),
++                    r.discard_request_mask.np[:nr].copy())
++            return out
++        r._prepare_inputs=prepare
++        self.stage(r,'execute_model',k,True)
++        self.stage(r,'sample_tokens','sample_'+k)
++        self.stage(r.model,'compute_logits','head_'+k)
++        for name in ('_update_states','_prepare_inputs','_build_attention_metadata','_preprocess','_model_forward'):
++            self.cpu(r,name,name)
++        for name in ('commit_block_table','commit_slot_mapping','compute_slot_mapping'):
++            self.cpu(r.input_batch.block_table[0],name,name)
++        obj=r.transfer_event
++        outer=self
++        class Wait:
++            def __getattr__(self,key):return getattr(obj,key)
++            def synchronize(self):
++                if not outer.on:return obj.synchronize()
++                t=outer.now()
++                result=obj.synchronize()
++                outer.host.append([t,outer.now(),outer.m.step,'wait_'+k])
++                return result
++        r.transfer_event=Wait()
++        det=r._determine_batch_execution_and_padding
++        def describe(*a,**kw):
++            ret=det(*a,**kw)
++            if self.on:self.shapes.append([self.m.step,k,kw['num_reqs'],kw['num_tokens'],ret[1].num_tokens,str(ret[0])])
+             return ret
+-    for kind,runner in runners.items():
+-        transfers.append((runner,runner.transfer_event))
+-        runner.transfer_event=TimedTransfer(runner.transfer_event,kind)
+-    def checkpoint(n):
+-        state['committed']+=n
+-        if state['committed']>=200000 and 'begin' not in state:
+-            torch.cuda.synchronize()
+-            cwd=os.getcwd()
+-            try:
+-                os.chdir(root)
+-                lib.start_trace()
+-            finally:os.chdir(cwd)
+-            state.update(first=state['committed'],on=True,begin=lib.now_ns())
+-        if state.get('on') and state['committed']>=250000:
+-            torch.cuda.synchronize()
+-            state.update(end=lib.now_ns(),on=False,last=state['committed'],dropped=lib.finish_trace())
+-    def finish():
+-        for runner,ev in transfers:runner.transfer_event=ev
+-        assert syncs, 'missing sampled-token readback timing'
+-        state['wait_by_model']={kind:dict(calls=sum(k==kind for k,_ in syncs),
+-            seconds=sum(dt for k,dt in syncs if k==kind)) for kind in runners}
+-        assert state.get('last')
+-        (root/'marks.json').write_text(json.dumps(dict(**state,tags=tags)))
+-        secs=(state['end']-state['begin'])/1e9
+-        (root/'profile.json').write_text(json.dumps(dict(output=state['last']-state['first'],tps=(state['last']-state['first'])/secs,small=None,large=None)))
+-        (root/'host.json').write_text(json.dumps(dict(**state,gpu_event_wait_seconds=sum(dt for _,dt in syncs),event_wait_calls=len(syncs),window_seconds=secs),indent=2))
+-        subprocess.run([sys.executable,'kv_lab/code/analyze_cupti.py',str(root)],check=True)
+-    # Wrap only one worker entry per public round. Native vLLM may sample separately.
+-    for method in ['execute_model','sample_tokens']:
+-        def wrap(original):
+-            def invoke(*a,**kw):
+-                ret=original(*a,**kw)
+-                seq=getattr(ret,'sampled_token_ids',None)
+-                if seq:checkpoint(sum(map(len,seq)))
+-                return ret
+-            return invoke
+-        setattr(w,method,wrap(getattr(w,method)))
+-    return finish
++        r._determine_batch_execution_and_padding=describe
++    def begin(self,row):
++        torch.cuda.synchronize()
++        self.lib.resume_trace()
++        self.on=True
++        row.update(begin=self.now(),tag_start=len(self.tags))
++    def end(self,row):
++        torch.cuda.synchronize()
++        row.update(stop=self.now(),tag_end=len(self.tags))
++        self.on=False
++        self.lib.pause_trace()
++    def close(self):
++        dropped=self.lib.finish_trace()
++        with gzip.open(self.root/'annotations.json.gz','wt') as f:
++            json.dump(dict(dropped=dropped,host=self.host,tags=self.tags,shapes=self.shapes),f)
++        if self.metadata:
++            import pickle
++            with open(self.root/'metadata.bin','wb') as f:pickle.dump(self.metadata,f,protocol=5)
++        assert not dropped,dropped
+--- a/code/bundle.py
++++ b/code/bundle.py
+@@ -1,47 +1,44 @@
+-"""Stage validated metrics only. Excludes weights, unrelated logs and raw profiler binaries."""
++"""Run inside phase2 to export validated compact results without raw profiler arrays."""
++import json,gzip,hashlib,shutil
+ from pathlib import Path
+-import sys,shutil,json,hashlib,subprocess,gzip
+-import verify
++from diff import rows
+ 
+-def copy(src,dest):
+-    dest.parent.mkdir(parents=True,exist_ok=True)
+-    shutil.copyfile(src,dest)
++def read(f):return json.loads(f.read_text())
++def stage(src,dst):
++    dst.parent.mkdir(parents=True,exist_ok=True)
++    shutil.copyfile(src,dst)
++root=Path('export')
++for src in [*Path('cases').glob('*'),*Path('diffs').glob('*'),Path('history.json')]:
++    stage(src,root/src)
++base=Path('../kv_lab/runs')
++for label in ['A.1','P.1','F.1','F.2','F.3','P8.1','P8.2','P8.3','A.2','A.3','P.2','P.3']:
++    for key in ('result.json','questions.jsonl','config.json'):
++        stage(base/label/key,root/'prior'/label/key)
++for label in ('F.1','F.2'):
++    with (base/label/'tokens.jsonl').open('rb') as src,gzip.GzipFile(root/'prior'/label/'tokens.jsonl.gz','wb',mtime=0) as out:
++        shutil.copyfileobj(src,out)
++gold=rows(base/'A.1/questions.jsonl')
++for d in sorted(Path('runs').glob('*')):
++    if not (d/'result.json').exists():continue
++    r=read(d/'result.json')
++    if '.short' not in d.name:
++        q=rows(d/'questions.jsonl')
++        assert len(q)==256 and [x['id'] for x in q]==[x['id'] for x in gold]
++        assert sum(x['output_len'] for x in q)==r['output']
++        assert r['initial']==r['final']['free']
++        for k in r['T']:assert r['T'][k]==r['U'][k]+r['R'].get(k,0)
++        if 'replay' in d.name:
++            assert r['output']==771875
++            for a,b in zip(q,gold):
++                assert a['token_sha']==b['token_sha'] and a['correct']==b['correct']
++                if 'small' in r['T']:assert a['route_sha']==b['route_sha']
++        if d.name.startswith(('P8.','F.replay.')):assert r['N']==0
++        if d.name=='F-cap.replay.1':
++            a=read(Path('runs/A.replay.1/result.json'))
++            print('capacity matched, schedule equal?',a['plan_hash']==r['plan_hash'])
++            assert r['initial']==a['initial']
++        print(d.name,r['N'],r['output'],round(r['tps'],2),r['logical'],r['plan_hash'][:10])
++    for f in d.iterdir():
++        if f.name in {'result.json','config.json','questions.jsonl','scales.json','window.json','windows.json','steps.csv.gz','account.json','batches.csv.gz','edges.csv.gz','oracle.json','timeline.csv.gz','buckets.json','boundary.csv'}:
++            stage(f,root/f)
+ 
+-def main():
+-    verify.main()
+-    for name in ['cpu.txt','lengths.jsonl','selection.json','decisions.jsonl']:
+-        if Path(name).exists():copy(Path(name),Path('export')/name)
+-    for d in sorted(Path('runs').iterdir()):
+-        if not (d/'result.json').exists() and not (d/'failed.txt').exists():continue
+-        stage=Path('export')/d
+-        for f in d.iterdir():
+-            if f.name in ('config.json','result.json','evictions.jsonl','questions.jsonl','comparison.json','audit.json',
+-                          'steps.csv.gz','delays.jsonl','first_window.jsonl','failures.jsonl','finished.jsonl','top5.jsonl.gz',
+-                          'host.json','kernels.json','cancel.json','failed.txt','large_failure.jsonl','window.json'):
+-                copy(f,stage/f.name)
+-        if not (d/'result.json').exists():continue
+-        for name in ['power.csv']+(['tokens.jsonl'] if d.name=='A.1' else []):
+-            with (d/name).open('rb') as src,gzip.GzipFile(stage/(name+'.gz'),'wb',compresslevel=5,mtime=0) as dst:
+-                shutil.copyfileobj(src,dst)
+-        if (d/'intervals.csv.gz').exists():
+-            sums={}
+-            high={}
+-            with gzip.open(d/'intervals.csv.gz','rt') as stream:
+-                next(stream)
+-                for line in stream:
+-                    step,k,rid,start,end,repeat=line.strip().split(',')
+-                    i,j=int(start),int(end)
+-                    prior=high.get((k,rid),0)
+-                    assert 0<=i<=prior and i<j and min(j,prior)-i==int(repeat)
+-                    high[k,rid]=max(j,prior)
+-                    counts=sums.setdefault(k,[0,0,0])
+-                    counts[0]+=j-i
+-                    counts[1]+=max(0,j-prior)
+-                    counts[2]+=int(repeat)
+-            r=verify.read(d/'result.json')
+-            assert all([r[t].get(k,0) for t in ['T','U','R']]==v for k,v in sums.items())
+-            (stage/'union_check.json').write_text(json.dumps(dict(T_U_R=sums,interval_sha=hashlib.sha256((d/'intervals.csv.gz').read_bytes()).hexdigest()),indent=2))
+-            if d.name=='A.diag' or d.name=='stress.diag' or (Path('selection.json').exists() and d.name==verify.read(Path('selection.json'))['best']+'.diag'):
+-                copy(d/'intervals.csv.gz',stage/'intervals.csv.gz')
+-    print('Packaged into export/')
+-if __name__=='__main__':main()
+--- a/code/reproduce.sh
++++ b/code/reproduce.sh
+@@ -1,18 +1,38 @@
+ #!/bin/bash
+-# Usage from canary-src (771b953) with the package unpacked as kv_lab/.
++# Run only in the prepared Canary environment, with a fresh phase2/runs directory.
+ set -eu
+-test -f kv_lab/runtime/vllm_dual/native.py
++cd /root/autodl-tmp/canary-src
+ export PATH=/root/autodl-tmp/envs/vllm-dual-py312/bin:$PATH
+-mkdir -p gpu256 speed256/graph
+-test -f gpu256/watch.py || cp kv_lab/provenance/watch.py gpu256/
+-test -f speed256/sample.jsonl || cp kv_lab/provenance/sample.jsonl speed256/
+-echo '51dfa519522d96a9bf2e7ee2116397ced45e7637334832ff95d0d6e23826e481  speed256/sample.jsonl' | sha256sum -c -
+-if ! test -f gpu256/activity.so; then
+-  pkg=/root/autodl-tmp/envs/vllm-dual-py312/lib/python3.12/site-packages/nvidia
+-  g++ -O2 -fPIC -shared -std=c++17 -I"$pkg/cuda_cupti/include" -I"$pkg/cuda_runtime/include" -I/usr/local/cuda/include kv_lab/code/activity.cpp -L"$pkg/cuda_cupti/lib" -Wl,-rpath,"$pkg/cuda_cupti/lib" -l:libcupti.so.12 -o gpu256/activity.so
++python - <<'PY'
++import gzip,hashlib
++from pathlib import Path
++def materialize(out,raw):
++    if out.exists():
++        assert out.read_bytes()==raw, 'existing file differs: '+str(out)
++        return
++    out.parent.mkdir(exist_ok=True,parents=True)
++    with out.open('xb') as f:f.write(raw)
++p=Path('phase2')
++materialize(Path('gpu256/watch.py'),(p/'watch.py').read_bytes())
++materialize(Path('speed256/sample.jsonl'),(p/'sample.jsonl').read_bytes())
++for d in (p/'prior').iterdir():
++    if not d.is_dir():continue
++    for key in ('questions.jsonl','config.json','result.json','tokens.jsonl'):
++        out=Path('kv_lab/runs')/d.name/key
++        if (d/key).exists():materialize(out,(d/key).read_bytes())
++        if (d/(key+'.gz')).exists():materialize(out,gzip.decompress((d/(key+'.gz')).read_bytes()))
++PY
++bash phase2/code/build.sh
++if test "$#" -gt 0; then
++    bash phase2/code/env.sh "$@"
++    exit
+ fi
+-if [ "$#" -gt 0 ]; then
+-  bash kv_lab/code/env.sh "$@"
+-else
+-  python -u kv_lab/code/matrix.py
+-fi
++bash phase2/code/env.sh F.short.same1 F.short.2 F.short.fixed.same3 F.short.fixed.4 F.short.fixed.mix1 F.short.fixed.mix2
++(cd phase2 && python code/cases.py)
++bash phase2/code/env.sh A.replay.1 F-cap.replay.1 F.replay.1 P8.replay.1 F.replay.2 P8.replay.2 F.replay.3 P8.replay.3 R256.replay.1
++bash phase2/code/env.sh F.replay.profile P8.replay.profile F.mix.1 F.mix.2 F.mix.3
++(cd phase2 && python code/account.py F.replay.profile P8.replay.profile)
++# Replay the single upper-bound test chosen for this machine and trace.
++bash phase2/code/env.sh F.replay.control F.replay.oracle F.replay.profile.oracle
++(cd phase2 && python code/account.py F.replay.profile.oracle && python code/bundle.py)
++
+--- a/code/report.py
++++ b/code/report.py
+@@ -1,110 +1,109 @@
+-"""Run on a compact results folder, after all successful rounds are present."""
+-from summarize import *
+-data=collect()
+-choose=read(root/'selection.json')
+-order=['P','A']+choose['scheduling']+['G','P+','F','P8']
+-s=[k+'.1' for k in order]
+-q=choose['repeat']
+-def compare(k):return read(runs/k/'comparison.json')
+-def rnd(k):return [data[k+'.'+str(i)] for i in (1,2,3)]
+-def speed(k):return [r['tps'] for r in rnd(k)]
+-def mid(k):return median(speed(k))
+-def control(k):return {'G':'P+','F':'P8'}.get(k,'P')
+-def ref(k):return 'P' if k in ('P','P+','P8') else 'A'
+-def table(header,values):
+-    return '\n'.join(['|'+header+'|','|'+'---|'*(1+header.count('|'))]+['|'+'|'.join(map(str,line))+'|' for line in values])
+-def join(seq):return ' / '.join(map(str,seq))
+-def gain3(k,b):return join(gain(x,y) for x,y in zip(speed(k),speed(b)))
+-def diff(k,internal=False):
+-    a=compare(k)
+-    if internal:a=a.get('within_group',a.get('diagnostic_control'))
+-    return [k,a['reference'],a['token_diff'],a['route_diff'],str(a['earliest_token'] or '—')+'/'+str(a['earliest_route'] or '—'),a['token_delta'],a['right_to_wrong'],a['wrong_to_right']]
+-def perf(k):
+-    r=data[k]
+-    return [k,pair(r['initial']),r['active']['peak'],r['output'],t(r['seconds']),t(r['tps']),gain(r['tps'],data['A.1']['tps']),gain(r['tps'],data['P.1']['tps']),r['N'],pair(r['R']),pct(r['ratio']),r['correct'],pct(r['accuracy']),t(r['J1k'])]
+-def repeats(k):
+-    v=speed(k)
+-    base=ref(k)
+-    ctrl=control(k)
+-    return [k,join(map(t,v)),join(r['correct'] for r in rnd(k)),t(min(v))+'–'+t(max(v)),t(median(v)),gain3(k,base),gain(mid(k),mid(base)),ctrl,gain(mid(k),mid(ctrl)),t(median(r['J1k'] for r in rnd(k)))]
+-def fixed(k):
+-    r=data[k]
+-    return [k,pair(r['initial']),r['output'],r['N'],r['V'],r['again'],r['short'],pair(r['R']),t(r['seconds']),t(r['tps']),gain(r['tps'],data['P-replay.1' if '-replay' in k else 'A.replay']['tps'])]
+-def profile(k):
+-    d=runs/(k+'.profile_sync')
+-    h=read(d/'host.json')
+-    p=read(d/'kernels.json')
+-    assert p['dropped']==0 and h['event_wait_calls']>0
+-    return [k,str(h['first'])+'–'+str(h['last']),t(h['window_seconds'])]+[t(p['stage_pct'].get(i,0)) for i in ['small','large','router','sampling','other','marker']]+[t(p['gap_pct']),t(p['gap_gt1ms_pct']),h['event_wait_calls'],t(100*h['gpu_event_wait_seconds']/h['window_seconds'])]
+-def details(k):
+-    r=data[k]
+-    return [k,r['V'],r['again'],r['short'],r['maximum'],t(r['active']['mean']),r['active']['p50'],r['active']['p90'],r['pending_peak'],t(r['rows']['large']['mean']),r['forwards']['large'],t(r['positions']['large']['mean']),pair(r['pool_peak']),t(r['peak_mib']),t(r['gpu'])]
+-def dist(k):
+-    r=data[k]
+-    return [k,r['questions']]+[r['lengths'][j] for j in ('p10','median','p90','max')]+[pct(r['truncated']),r['actions'],r['never'],r['last_large']['median'],r['last_large']['p90'],r['classes']['first'],r['classes']['single'],r['classes'].get('multi',0)]
+-def capacity(k):
+-    for name,c in read(runs/k/'config.json')['pools'].items():
+-        yield [k,name,c['storage'].replace('torch.',''),c['bytes_per_block'],c['total'],c['reserved'],c['usable'],c['positions'],t(c['positions']/256),round(c['physical_gib'],4)]
+-def delay(k):
+-    r=data[k]
+-    return [k,r['blocked'].get('small.WAITING',0),r['blocked'].get('small.PREEMPTED',0),sum(v for j,v in r['blocked'].items() if j.startswith('large')),r['delay_episodes'],r['sum_delay_steps'],r['max_delay_steps'],r['fallback']]
+-def profile_note():
+-    name='R256'
+-    p=read(runs/'P.profile_sync'/'kernels.json')
+-    r=read(runs/(name+'.profile_sync')/'kernels.json')
+-    return '在该窗口，每千个有效输出的 GPU 内核毫秒数为 P %.0f，%s %.0f。后者中小模型前向 %.0f，大模型前向 %.0f，采样 %.0f，路由 %.0f。无计算内核区间分别是 %.0f、%.0f ms/千 token。'%(p['total_ms']*p['kernel_pct']*10/p['tokens'],name,r['total_ms']*r['kernel_pct']*10/r['tokens'],*[r['stage_ms'].get(j,0)*1000/r['tokens'] for j in ('small','large','sampling','router')],p['total_ms']*p['gap_pct']*10/p['tokens'],r['total_ms']*r['gap_pct']*10/r['tokens'])
+-def build():
+-    a=data['A.1']
+-    f=data['F.1']
+-    result=[]
+-    def line(text):result.append(text.strip())
+-    line(f"""# Qwen3 双模型 KV 抢占与吞吐实验
++"""Generate the report and audit tables from the portable package, without a GPU."""
++from tables import *
++import collections
++rr,win,edges=generate()
++D={r['run']:r for r in rr}
++label={'early':'早期','middle':'中段','tail':'尾部'}
++out=[]
++def line(s):out.append(s.strip())
++def table(header,records):
++    line('|'+header+'|\n|'+'---|'*(1+header.count('|'))+'\n'+'\n'.join('|'+'|'.join(map(str,x))+'|' for x in records))
++def pair(r,key):
++    return '/'.join(str(r.get(m+'_'+key,'—')) for m in ('small','large'))
++def val(t):return f'{t:.2f}'
++def pct(t):return f'{t:.2%}'
++def lst(xs):return ' / '.join(map(str,xs))
++def account(k):return read(runs/k/'account.json')
++def fw(x,k):return sum(v for name,v in x['stages'].items() if name.startswith(k+'_') or name=='head_'+k)
++def mean_time(k):return median(D[k+'.'+str(i)]['ms_per_k'] for i in (1,2,3))
++def read_comp(k):
++    return [(r['token_sha'],r['route_sha']) for r in questions(runs/k)]
++A=D['A.replay.1']
++C=D['F-cap.replay.1']
++R=D['R256.replay.1']
++F=D['F.replay.1']
++P=D['P8.replay.1']
++f=[D['F.replay.'+str(i)] for i in (1,2,3)]
++p=[D['P8.replay.'+str(i)] for i in (1,2,3)]
++delta=[x['ms_per_k']-y['ms_per_k'] for x,y in zip(f,p)]
++assert A['plan_hash']==C['plan_hash']
++assert all(x['plan_hash']==F['plan_hash'] for x in f) and all(x['plan_hash']==P['plan_hash'] for x in p)
++mixed=[D['F.mix.'+str(i)] for i in (1,2,3)]
++same=len(set((v['token_sha'],v['route_sha']) for v in mixed))==1
++orig=account('F.replay.profile')
++pure=account('P8.replay.profile')
++oracle=account('F.replay.profile.oracle')
++ctrl=D['F.replay.control']
++u=D['F.replay.oracle']
++assert u['plan_hash']==ctrl['plan_hash']==F['plan_hash']==D['F.replay.profile.oracle']['plan_hash']
++L1,L2,L3=F['small_logical'],F['large_logical'],P['large_logical']
++logical=(28*L1+36*L2)/(36*L3)
++line(f"""# Qwen3 双模型第二阶段实验
+ 
+-1. **先耗尽的是 0.6B 的 small 池。** 286 次驱逐都由 small 解码申请新页触发。释放前 small 余 0 块，large 还有 520–536 块。
+-2. **55 个请求共被抢 286 次，重复 231 次，短间隔 99 次。** A 复现了历史输出、前向位置与全部 427,980 个 8B 重算位置。历史记录没有逐次事件，无法证明每次受害顺序也一致。
+-3. **逐题复现 P 输出时，P 中位 {t(mid('P'))} tok/s，P+ 为 {t(mid('P+'))} tok/s，差距只有 {mid('P')-mid('P+'):.1f} tok/s，处于轮间波动范围。** 两者均为 182/256，建议保留较省显存的 P。固定 56 GiB 及 BF16 时，C 在双模型调度组的自然生成中最快，中位 {t(mid('C'))} tok/s，较 A {gain(mid('C'),mid('A'))}。与 A 逐题 token 和动作完全一致的调度变体只有 D0，首轮 {gain(data['D0.1']['tps'],a['tps'])}，单轮微小差异不确定。不能把改动轨迹后的成绩当作等质量提速。
+-4. **两池换 FP8 后，F 无重算仍比同精度 P8 慢 {abs((mid('F')/mid('P8')-1)*100):.2f}%**，中位差 {t(mid('P8')-mid('F'))} tok/s。F 对 P 的吞吐变化为 {gain(mid('F'),mid('P'))}，两者 KV 精度和正确率均有差别。该结果无法单独推断 BF16 消除重算的纯收益。""")
+-    line("""## 1　每次抢占从哪里来
++## 直接结论
+ 
+-|触发池和阶段|失败|逻辑抢占|受害请求|重复|间隔 <16|首次重算 small / large|后续重算 small / large|
+-|---|---:|---:|---:|---:|---:|---:|---:|
+-|small 解码|286|286|55|231|99|79,837 / 65,369|403,476 / 362,611|
+-|small 恢复尝试|7,403|0|0|0|0|0 / 0|0 / 0|
+-|small 首次准入|0|0|0|0|0|0 / 0|0 / 0|
+-|large 全阶段、其他|0|0|0|0|0|0 / 0|0 / 0|
++1. 两次 FP8 冷启动在第 6 个调度步、首批 8B 前向就观察到不同的 top-2 logits，随后提交 token 不同，第 7 步才出现首次路由动作变化。固定批次后，首次 8B 前向写入的 36 层 KV 中，第 9 层开始出现字节差异。所有 scale 均为 1，未启用在线计算。确切产生差异的算子仍待确认。
++2. 按首轮固定轨迹的变更顺序，同容量换 FP8 节省 {val(A['seconds']-C['seconds'])} 秒，再开放容量节省 {val(C['seconds']-F['seconds'])} 秒。后者占 {pct((C['seconds']-F['seconds'])/(A['seconds']-F['seconds']))}。只换 8B KV 回 BF16 并限制 small 可用页的自然生成三轮{'逐题输出与动作完全相同' if same else '仍有分歧'}，答对 {lst(v['correct'] for v in mixed)} 题。
++3. 零抢占、同轨迹时，F-r 对 P8-r 的三轮配对差值中位为每千 token 多 {val(median(delta))} ms。三个采样窗口分别有约 71%、73%、93% 的额外时间处于无计算内核区间。small 前向也超过了节省的 8B 前向时间。以上均未用上一轮 BF16 局部占比推算。
++4. 提前准备 8B → 0.6B 的元数据后，同期对照减实验组为 {val(ctrl['seconds']-u['seconds'])} 秒，折合 {val(ctrl['ms_per_k']-u['ms_per_k'])} ms/千 token。这里使用了未来信息，只有一组相邻对照。""")
++line("""## 1　最早分歧现场
+ 
+-A.diag 在第 1,370 步由请求 361 申请 1 块，small 已满，large 余 522。running 228，waiting 0，pending 75。FCFS 弹出队尾 511（题 9544），两个池各回收 54 块，已提交的 739 个输出保留，第 12,949 步恢复。失败请求和受害请求可不同。286 次均一对一关联，两个池各释放 30,344 块，全部恢复。29 次受害者正在等待 8B。单题最多 15 次。99 次短间隔事件贡献 155,470 / 126,751 个重复位置，已计入后续。7,403 次恢复分配失败只是等待队首重试，没有驱逐其他请求。每轮最终两池可用块均回到初始值。
++历史 F.1 与 F.2 全部 256 题输出不同。每题首次分歧序号（从 1 开始）最小 10、中位 82、P90 为 127.5。题 6709 第 10 个 token 是 3019 与 911，两边动作均为 large。历史文件保留提交顺序和逐题序列，没有保留每一步真实批内顺序与 logits。以下步骤取自本轮重新抓取。
+ 
+-A 的 small 输入 1,311,821 = 828,508 唯一 + 483,313 重复。large 输入 1,252,539 = 824,559 唯一 + 427,980 重复。根据 runner 实际接收的非填充半开区间，按原请求和模型维护连续前缀并集，校验没有空洞。重复部分按最近一次驱逐归因，跨恢复不重置并集。未观察到额外回滚或未归因重复，APC 关闭。另按历史公式逐题累加 prompt 长度 + 最后一次 8B 动作序号 − 1（无动作跳过），结果吻合。P 本身是另一条轨迹，唯一位置 830,690。
++保留同一批 256 个请求的完整预算，冷启动两次。预热 64 token 后执行 96 个真实调度步，按步停止并取消剩余请求。所有短测均零抢占。""")
++table('事件|全局步|现场|观测',[
++['首次数值差异','6','8B 第 1 行，题 4638，输出 5','相同 top-2 ID 773、1077，logits 33.25/32.75 与 33.00/32.50'],
++['首次提交变化','6','8B 第 12 行，题 2921，输出 5','ID 1077/773 的 logits 从 31/31 变为 31/30.875，提交 773 与 1077'],
++['首次路由翻转','7','题 2921，输出 6','前缀已不同，动作从 8B 变为 small'],
++['首个同前缀翻转','62','题 10677，输出 33','score 0.190872 与 0.203194，阈值 0.2，补齐行数已变为 176 与 184']])
++line("""首批 8B 有 22 行，实际与补齐均 5,016 个位置，图模式 NONE。全部为首次入场，旧 KV 长度为 0。题 2921 两边写入区间均为 [0,195)，游标为 195 / 0，最后物理 slot 为 133746。检查实际输入、位置、请求顺序、页表、物理 slot 与逻辑位置的对应。冷启动 22 行中有 9 行的 top-2 不同。两个短测共有 105 题在覆盖范围内输出不同，首次分歧的最小值、中位数、P90 为 5、39、51。其余尚未观察到分歧的题不参与这三个统计量。
+ 
+-A 的 8B 动作共 188,400 次，占输出 24.41%，仍有 99.52% 的本轨迹 small 唯一位置需要 8B 计算。最后一次调用后平均仅剩 15.4 个输出。8B 需追上首次使用和上次调用后积累的历史，这部分初算计入唯一位置。即便消掉全部抢占，也要付出双模型前向和采样成本。""")
+-    line('## 2　长输出自然生成首轮\n\n所有组同时提交 256 题。块数、重算和占用均按 small/large 排列，纯 8B 没有 small。并发列为峰值驻留，增益分母为本轮 A.1 与 P.1。')
+-    line(table('组|可用块|并发|输出|秒|tok/s|对 A|对 P|抢占|重算|8B 动作|答对|准确率|J/千 token',map(perf,s)))
+-    line('### 交替复测\n\n按轮序列出。P+、P8 对 P，其余双模型对 A。中位增益按中位数之比计算。G 的同预算纯模型为 P+，F 的同精度纯模型为 P8。')
+-    line(table('组|三轮 tok/s|三轮答对数|吞吐范围|中位|逐轮增益|中位增益|纯模型|对纯模型|中位 J/千 token',map(repeats,q)))
+-    line(f"""R256 只保护恢复，较 A 首轮多 {data['R256.1']['tps']-a['tps']:.1f} tok/s，8B 重算减少 {1-data['R256.1']['R']['large']/a['R']['large']:.1%}。它和 E 的全部 token 与动作哈希一致，受害请求均 65 个，重复仅 3 次。准入日志显示保护只拦住恢复。D0 仅将原本会失败的物理分配前移到准入检查。D、E、R256 各仅一轮，无法确认约 2 tok/s 的 E 与 R256 速度差。
++同进程将请求、pending 和 KV 引用排空，确认两池完全可用后重复，96 步的有效结果一致，物理页号变化。排空不要求把显存逐字节清零。另两次冷启动强制使用 F.1 的前缀与动作，96 步批计划、逻辑位置及页表相同。保留真实路由和采样候选后再覆盖提交。""")
++table('对照|small 本应翻转|8B top-2 异行|采样候选变化|首批 KV 内容',[
++['FP8 同进程固定前缀','0/13,781','0/3,014','0','36 层均一致'],
++['FP8 不同进程固定前缀','0/13,781','2,100/3,014','56','第 9 至 36 层不同，首批 13/22 行 top-2 变化'],
++['仅 8B 改 BF16，独立进程','0/13,781','0/3,014','0','36 层均一致']])
++line("""上表的固定前缀动作翻转率为 0%。历史自然生成在输出首次分歧前及分歧当步共有 22,103 个可比位置，其中 201 个动作不同。历史对照没有固定其他行和批计划，两种分母的意义不同。
+ 
+-建议保留 R256 作为减少反复驱逐的可选开关，保留 C 作为限并发实验。G 增加显存仍有较多重复。若以这批任务的自然准确率和吞吐同时决策，继续用 BF16 纯 8B。若接受精度变化，先扩大样本并检查 FP8 scale，再决定是否用 P8 或 F。不将任何改动默认上线。""")
+-    line('### 固定轨迹，仅作诊断\n\n使用 A.1 的原 prompt，逐步在采样写回前覆盖 token 并按每题原长度停止。双模型同时覆盖动作，仍执行路由计算。纯模型全程 8B。两种回放的额外 Python 开销不同，分别相对 P-replay 和 A.replay 比较。回放评分继承 A，没有独立质量含义。')
+-    line(table('组|可用块|输出|抢占|请求|重复|短间隔|重算|秒|tok/s|组内增益',map(fixed,['P-replay.1','B-replay.1','A.replay','C.replay','G.replay','F.replay'])))
+-    line(f"""将同一纯 8B 的容量从 25,485 块降至 14,042 块，完全对齐 small 的 224,672 个位置，抢占从 0 变为 284。说明降低容量已足以重现接近 A 的压力。CPU 估算详见 cpu.txt，不用于测速。固定 token 和动作后，C、G、F 分别相对 A 变化 {gain(data['C.replay']['tps'],data['A.replay']['tps'])}、{gain(data['G.replay']['tps'],data['A.replay']['tps'])}、{gain(data['F.replay']['tps'],data['A.replay']['tps'])}。""")
+-    line('### 逐题差异\n\n首次位置从 1 开始，取 256 题中最早分歧。每题明细在 comparison.json 的 details 内。截断包括达到上下文或输出上限。评分比较只适用于这批固定样本。')
+-    line(table('组|参考|token 异题|动作异题|首次 token/动作|总输出变化|对→错|错→对',map(diff,s+[k+'.'+str(i) for i in [2,3] for k in q])))
+-    line("同一配置与该组首轮的比较如下。诊断轮不计入正式复测。")
+-    line(table('组|参考|token 异题|动作异题|首次 token/动作|总输出变化|对→错|错→对',[diff(k,True) for k in sorted(data) if ('within_group' in compare(k) or 'diagnostic_control' in compare(k))]))
+-    line(f"""F 的 8B 动作比例从 {pct(a['ratio'])} 变为 {pct(f['ratio'])}。P 和 P8 均为 100%。F 三轮动作占比分别为 {join(pct(r['ratio']) for r in rnd('F'))}。逐题哈希变化表明即便贪心采样，相同精度下改变批次组成也可能改变轨迹。F 第二轮对首轮的 256 题均有变化，最早 token 分歧为题 6709 的第 10 个 token，早于全局首个动作分歧（第 14 个）。F 三轮答对数 169、152、157，诊断轮 159。P8 的正式三轮均为 163。无法确定 FP8 双模型运行间差异的数值或实现根因，未做足以确定总体非劣的检验。""")
+-    line('## 3　容量、批次与时间分布')
+-    line(table('组|池|存储|B/块|总块|保留|可用|位置|每题均摊|实际 GiB',[x for k in ['A.1','P.1','B-replay.1','G.1','P+.1','F.1','P8.1'] for x in capacity(k)]))
+-    line("""每块 16 个 token，扣除 1 个保留块。A 实际按 24 / 32 GiB 配置，两个独立分配器没有共享页或固定块号绑定。learned 路由在 small 排定后先按公开历史预留 large 的物理页，决定走 8B 时才填充，导致两池页占用趋同。G 保持 3∶4，增加至 64 GiB。P 和 A 的显存峰值测得至少余 18,409 MiB，扣掉新增 8,192 MiB 后预计余 10,217 MiB。F、P8 保持 56 GiB，TRITON_ATTN 下启用 fp8，1 字节存储，未校准，K/V scale 默认 1。模型权重均 BF16。""")
+-    line(table('组|受害|重复|短间隔|最大次数|驻留均值|P50|P90|pending 峰值|8B 平均请求|8B 前向|平均位置|占用峰值|显存峰值 MiB|GPU %',map(details,s)))
+-    line(table('组|题数|长度 P10|中位|P90|最大|截断率|8B 动作|从未调用|末次中位|末次 P90|首次含恢复|单位置|多位置',map(dist,s)))
+-    line('驻留按调度步统计，含 pending。8B 批大小按实际非空前向统计，零起点计入首次或重新入场，其余按 1 和大于 1 个位置分类。每次的请求数和位置见 steps.csv.gz。')
+-    line(table('组|small 新入推迟|small 恢复推迟|large 推迟|等待段|累计请求步|最长步数|兜底次数',map(delay,['D0.1','D.1','E.1','R256.1'])))
+-    line('### 独立长输出 CUPTI 窗口\n\n基于已提交 token 到达 20 万至 25 万的完整步边界。表中 GPU 时间和无内核时间按窗口墙钟的百分比列出。')
+-    line(table('组|实际区间|秒|small|large|路由|采样|其他|标记|无内核|其中 >1ms|事件同步次数|同步墙钟 %',map(profile,['P','R256'])))
+-    line(profile_note())
+-    line('每千个有效输出，R256 在该窗口比 P 多用约 82 ms，其中约 55 ms 是额外的无计算内核时间。R256 的 467 次采样回读等待分成 small 311 次共 3.61 秒，large 156 次共 4.18 秒。P 的 236 次共 8.52 秒。回读次数增加，等待总秒数反而下降，仅凭次数无法认定同步是主要原因。')
+-    line("""GPU 采用 CUPTI 并发内核区间并集，按 runner.execute_model、sample_tokens 与 router.decide 外围标记分组。无计算内核间隙可能含拷贝、CPU 调度和同步等待。CPU 直接计时 small 与 large 采样回读 transfer_event.synchronize，未覆盖所有隐式同步，和 GPU 时间会重叠。首轮 .profile 的探针绑定 torch.cuda.Event，漏掉了实际使用的 torch.Event，其 0 次同步计数无效。表格仅使用更正后两次 .profile_sync 的结果。该段含采集开销，不能外推成全程比例。原始 kernels.bin 留在服务器，摘要见各 profile_sync 目录下 host.json 与 kernels.json。""")
+-    line((root/'code'/'methods.md').read_text())
+-    (root/'report.md').write_text('\n\n'.join(result)+'\n')
+-if __name__=='__main__':build()
++**诊断边界。** 数值差异检测覆盖每行 raw top-2 和真实 sigmoid 分数，没有逐元素记录所有词表或层内激活。第 9 层指同形状复测时首次观察到写入的 KV 不同，差异可能来自此前的计算。未证明 FP8 转换、某一 attention 内核或某一层是根因。首个 8B 子批无旧历史，首个分歧早于动作翻转，证据不支持从 Router 随机性或旧页恢复开始排查。
++
++**Scale 与归属。** 两侧实际为 TRITON_ATTN / TritonAttentionImpl，权重为 BF16，FP8 KV 在缓存中以 torch.uint8 保存。calculate_kv_scales=False，使用默认 Q/K/V scale。初始化、两个模型各自首个有效前向、预热后和正式开始前共 28 + 36 层均为 (1,1,1)。数值与层名 SHA-256 前缀为 small e053349f0a、large 85b32410b7。各进程内抽查的输入、位置、slot、block 表、KV 和 scale 地址两侧独立，跨阶段稳定。完整层名、指针与哈希见各短测 scales.json。""")
++line('## 2　自然生成和固定回放分开统计\n\n自然生成使用相同的评分器与题序。A、P、F、P8 为上一轮同机数据。M 为本轮单独复测。')
++table('配置|三轮 tok/s|正确数 /256|截断题数|8B 动作比例|抢占|逐题 token / 动作组合哈希种数',[
++    [k,lst(val(v['tps']) for v in group),lst(v['correct'] for v in group),lst(v['truncated'] for v in group),lst(pct(v['ratio']) for v in group),lst(v['preempt'] for v in group),len(set((v['token_sha'],v['route_sha']) for v in group))] for k,group in [(m,[D[m+'.'+str(i)] for i in (1,2,3)]) for m in ('A','P','F','P8')]+[('M',mixed)]])
++line("""M 使用 small FP8 与 large BF16。短测只换 large KV，small 仍有 28,085 块，large 为 14,562 块，未发生抢占。完整长跑中为避免 large 先耗尽，另外限制 small 到 14,042 块，采用与 A 相同的可用容量。故 M 的质量、速度与 F 的差异不能单独归因于精度。限制只作用于实验进程。三轮已保存全部逐题哈希与评分，复现性结论仅适用于这批请求和该配置。""")
++table('固定回放|可用块 small/large|秒|tok/s|ms/千|抢占|重复位置 small/large|平均驻留|CPU 覆盖秒',[[v['run'],pair(v,'initial'),val(v['seconds']),val(v['tps']),val(v['ms_per_k']),v['preempt'],pair(v,'R'),val(v['resident_mean']),val((v.get('route_ns',0)+v.get('token_ns',0))/1e9)] for v in [A,C,F,P,f[1],p[1],f[2],p[2],R]])
++line(f"""A-r 与 F-cap 的逐步批计划哈希相同（{A['plan_hash']}），small / large 的实际前向次数分别为 16,961 / 7,553。F-cap 保留 28,086 / 29,127 个物理块的张量与图，每池 1 个保留块，再由真实分配器占住 14,043 / 14,564 个块。A-r → F-cap → F-r 首轮共减少 {val(A['seconds']-F['seconds'])} 秒。若用 F-r 三轮墙钟中位数代入，容量份额为 {pct((C['seconds']-median(v['seconds'] for v in f))/(A['seconds']-median(v['seconds'] for v in f)))}。这一分解与变更顺序有关，放开容量的收益含并发、重算和尾部形状的变化。
++
++F-r 与 P8-r 的吞吐中位分别为 {val(median(rates('F.replay')))} 和 {val(median(rates('P8.replay')))} tok/s。按轮配对的差为 {lst(val(x) for x in delta)} ms/千，配对中位 {val(median(delta))}。F-r 追平 P8-r 需提速的配对中位为 {pct(median(y['tps']/x['tps']-1 for x,y in zip(f,p)))}。R256-r 相对 A-r 固定轨迹提速 {pct(R['tps']/A['tps']-1)}，低于上一轮自然生成的 1.96%。两组各一轮，无法分离波动与轨迹因素。
++
++回放逐步提交 771,875 个共同输出，双模型逐题动作也相同。纯模型忽略动作。CPU 覆盖秒只计读回后的 Python 覆盖循环，不含模型原有 readback，没有额外 GPU 同步。所有回放均保留真实模型、采样，双模型还保留 Router。回放的评分继承 A，不能用于判断新配置质量。""")
++line('## 3　无抢占区段的绝对时间\n\n单位为 ms/千个有效输出。T 为窗口墙钟，K 为全 GPU 计算内核时间并集，G 为 T − K。Δ 取 F-r 减 P8-r。所有表格先按各自实际输出数归一化，显示值有舍入误差。')
++table('窗口|F-r T / K / G|P8-r T / K / G|ΔT|ΔK|ΔG|ΔG/ΔT|small 前向|省下的 8B 前向',[
++    [label[a['window']],lst(val(a[j]) for j in 'TKG'),lst(val(b[j]) for j in 'TKG'),*[val(a[j]-b[j]) for j in 'TKG'],pct((a['G']-b['G'])/(a['T']-b['T'])),val(fw(a,'small')),val(fw(b,'large')-fw(a,'large'))] for a,b in zip(orig,pure)])
++line("""三个窗口的 small 前向都超过了节省的 8B 前向。但 F-r 的 K 均低于 P8-r 的 T，单靠该不等式不能排除通过减少空档追平的可能。中段 F-r 的 163.10 ms 与 P8-r 的 168.66 ms 仅差 5.56 ms，这要求几乎完全消掉 G。未将窗口比例外推到整轮。""")
++table('组 / 窗口|实际输出区间|实际数|无 trace T 中位|扰动|平均驻留|平均 small / large 行数|仅拷贝|仅置值|无记录活动',[
++ [k+' '+label[x['window']],str(x['first'])+'–'+str(x['last']),x['tokens'],val(y['unprofiled_ms1k']),pct(y['slowdown']),val(x['batches']['residency']['mean']),lst(val(x['batches'][m+'_rows']['mean']) if m+'_rows' in x['batches'] else '—' for m in ('small','large')),val(x['copy_only']),val(x['set_only']),val(x['idle'])] for k,seq in [('F',orig),('P8',pure)] for x in seq for y in win if y['run']==k+'.replay.profile' and y['window']==x['window']])
++line('**设备分项**。前向含 LM head。MLP 以 SiLU 为锚点计入两侧门控/上投影和下投影、相关 split-K 汇合。其余项含其他投影、归一化、嵌入及前向准备。每步核对 28 或 36 次缓存写入与激活。')
++table('组 / 窗口|模型|attention|KV 写入|MLP|投影归一化等|LM head|采样|路由|D2H 整组|等待 / 未被 K 覆盖',[
++ [k+' '+label[x['window']],m,*[val(x['stages'].get(m+'_'+j,0)) for j in ('attention','cache_write','mlp','projection_norm_other')],val(x['stages']['head_'+m]),val(x['stages']['sample_'+m]),val(x['stages'].get('router',0)) if m=='small' else '—',format(x['movement'].get('d2h',0),'.4f') if m=='large' else '—',lst(val(v.get('wait_'+m,0)) for v in (x['waits'],x['gap_host']))] for k,seq in [('F',orig),('P8',pure)] for x in seq for m in ('small','large') if 'head_'+m in x['stages']])
++line("""Router 动作和采样通过同一条回读路径传输，D2H 按组计一次。CPU 等待是实际 torch.Event 的 transfer_event.synchronize。只有未被 K 覆盖的部分落在 G 内，不能再次叠加。CUPTI 时间戳对齐 CPU、驱动提交、kernel、拷贝与置值，按区间交集计算。无记录活动仅表示未见上述设备事件。时间线、调用次数和有效行数见各 profile 目录以及 windows.csv。所有基线窗口只见一个计算流，无并发内核超额时间，事件标记开销计入 K，拷贝重叠另列。
++    
++首次入场、单位置、多位置以整批是否同质分类，混合批单列，不把批耗时按行均摊。每批真实行数、上下文与 query 长度、padding、图模式、执行时间在 batches.csv.gz。各类累计耗时在 account.json 的 kinds。""")
++line('**CPU 时间与 GPU 空档的交集**。下表按 CPU 调用范围划分未被计算内核覆盖的时间，单位 ms/千 token。未标记部分、其他调用和全部明细见 windows.csv。它们是时间重合的观测，不能将每项都解释为可消除开销。')
++table('组 / 窗口|调度|更新 runner 状态|准备输入|slot 与页表|前向提交区间|驱动提交|未标记',[
++ [k+' '+label[x['window']],*[val(x['gap_host'].get(j,0)) for j in ('scheduler','_update_states','_prepare_inputs')],val(sum(x['gap_host'].get(j,0) for j in ('compute_slot_mapping','commit_slot_mapping','commit_block_table'))),*[val(x['gap_host'].get(j,0)) for j in ('_model_forward','launch','unmarked')]] for k,seq in [('F',orig),('P8',pure)] for x in seq])
++line(f"""**旧 KV 逻辑读取估算**。零抢占 F-r 的 small 为 {L1:,}，large 为 {L2:,}，P8-r 为 {L3:,} 个旧位置。加权比值 (28 × L_small + 36 × L_large) / (36 × L_pure) = {logical:.6f}。同一行的多个 query 共享一次旧前缀。各模型初始 prompt 均为 56,889 个位置。新写入量含 prompt，依次为 828,508、824,559、828,508 个位置。由于分页、缓存、访存合并或多次读取，逻辑量与 DRAM 流量可能不同。""")
++line('## 4　单项未来信息验证\n\n跨步边界取前一批最后一个真实 kernel 到下一批第一个真实 kernel 之间的无计算时间，扣掉标记。另按前后执行模型分类全部空档，包含步内。两种统计不可相加。下表只比较跨步，完整次数、分位数在 transitions.csv，逐条记录在 edges.csv.gz。')
++table('窗口|small→small|small→large|large→small|P8 large→large|提前准备后 large→small|有 trace ΔT 回收',[
++ [label[a['window']],*[val(a['cross_step'][k]['ms1k']) for k in ('small>small','small>large','large>small')],val(b['cross_step']['large>large']['ms1k']),val(c['cross_step']['large>small']['ms1k']),val(a['T']-c['T'])] for a,b,c in zip(orig,pure,oracle)])
++o=read(runs/'F.replay.oracle'/'oracle.json')
++line(f"""三个窗口跨步空档合计最长的都是 large→small。只对这一个方向提前准备元数据。用 F-r profile 中实录的 {o['count']:,} 个目标批次预生成位置、slot、长度、query 起点、discard 掩码和索引，在前一大模型前向发出后、采样前将元数据排入同一流。下步核对实际行序和游标，用本轮物理页表解析逻辑 slot，仍从当前批次取 token，使用真实模型和采样。离线准备 {val(o['prepare_seconds'])} 秒，排除在墙钟外。以要求未来信息的方式测试该段优化空间，不代表在线可用的加速。
++
++最初尝试直接重用物理 slot 时，断言发现跨进程页号不一致，已中止并排除（slot_check.txt）。修正后 {o['remapped_steps']} 个批次、{o['remapped_slots']} 个位置的页映射与记录值不同，使用当前有效值。
++
++无 trace 相邻对照 {val(ctrl['seconds'])} 秒、{val(ctrl['tps'])} tok/s，提前准备组 {val(u['seconds'])} 秒、{val(u['tps'])} tok/s，变化 {pct(u['tps']/ctrl['tps']-1)}。两边与 F-r 的逐步计划哈希、输出和动作完全相同。相对最初三轮 F-r 墙钟范围 {val(min(x['seconds'] for x in f))}–{val(max(x['seconds'] for x in f))} 秒，单次差异应谨慎解读。边界缩短也可能将部分准备工作移至上一批，应以全程及配对窗口的净变化为准。未改变等待策略、flush 阈值、可见上下文或生产默认值。""")
++line('**判断**。目标切换的空档没有稳定缩短，三个窗口均略有增加。中段 F-r 与调度、runner 状态更新重合的空档合计约 38.67 ms/千 token，纯 8B 约 6.17 ms/千 token。两者差异大于输入元数据准备的差异。若继续定位，优先拆分调度与状态更新。当前数据不足以支持上线元数据预准备或启用双 FP8 作为稳定质量基线。')
++line(Path('methods.md').read_text())
++Path('report.md').write_text('\n\n'.join(out)+'\n')
++

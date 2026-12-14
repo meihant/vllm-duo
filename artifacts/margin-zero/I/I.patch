@@ -1,0 +1,66 @@
+diff --git a/vllm_dual/scheduler.py b/vllm_dual/scheduler.py
+index da695c5..5ff7570 100644
+--- a/vllm_dual/scheduler.py
++++ b/vllm_dual/scheduler.py
+@@ -37,6 +37,10 @@ class DualScheduler(Scheduler):
+         self.large_num_computed_tokens: dict[str, int] = {}
+         # (request, public output index) -> (private input positions, small round).
+         self.pending_large: dict[tuple[str, int], tuple[int, int]] = {}
++        self.graced_head = None
++        self.grace_turns = 0
++        self.grace_with_arrivals = 0
++        self.grace_added_requests = 0
+         self.small_round = 0
+         self.draining_large = False
+         self.large_batch_gate = LargeBatchGate(
+@@ -170,9 +174,14 @@ class DualScheduler(Scheduler):
+                 no_small = len(self.running) == len(self.pending_large) and (
+                     not self.waiting or len(self.running) >= self.max_num_running_reqs
+                 )
+-                if (self.draining_large or positions >= 2 * self.max_num_running_reqs
+-                        or self.small_round > oldest or no_small):
++                if self.draining_large or positions >= 2 * self.max_num_running_reqs or no_small:
+                     return self._schedule_large_flush()
++                if self.small_round > oldest:
++                    head = next(iter(self.pending_large))
++                    if head == self.graced_head or not self._is_pure_subsequent_batch():
++                        return self._schedule_large_flush()
++                    self.graced_head = head
++                    self.grace_turns += 1
+         output = self._schedule_with_large_batch_gate()
+         if not (
+             self.dual_model_config.enabled
+@@ -262,6 +271,15 @@ class DualScheduler(Scheduler):
+         output.dual_model_metadata = metadata
+         return output
+ 
++    def _is_pure_subsequent_batch(self):
++        # A first call has no private KV, so delta equals the full history.
++        # Match H's two homogeneous subsequent-call classes exactly.
++        single = next(iter(self.pending_large.values()))[0] == 1
++        for (rid, _), (delta, _) in self.pending_large.items():
++            if delta == self.requests[rid].num_tokens or (delta == 1) != single:
++                return False
++        return True
++
+     def _schedule_large_flush(self):
+         # Public small KV was computed on the routing round. Return a sample
+         # for that same position without calling Scheduler._update_after_schedule.
+@@ -353,6 +371,7 @@ class DualScheduler(Scheduler):
+         if self.dual_model_config.queue_large:
+             flush = getattr(scheduler_output, "dual_flush", ())
+             if flush:
++                self.graced_head = None
+                 for key in flush:
+                     del self.pending_large[key]
+                 for rid, (before, _, _) in getattr(scheduler_output, "dual_cache_pages", {}).items():
+@@ -361,6 +380,9 @@ class DualScheduler(Scheduler):
+                         req = self.requests[rid]
+                         self.large_kv_cache_manager.cache_blocks(req, req.num_prompt_tokens)
+             elif scheduler_output.total_num_scheduled_tokens:
++                if self.graced_head is not None and model_runner_output.dual_deferred:
++                    self.grace_with_arrivals += 1
++                    self.grace_added_requests += len(model_runner_output.dual_deferred)
+                 self.small_round += 1
+                 for key, delta in model_runner_output.dual_deferred:
+                     if key in self.pending_large:

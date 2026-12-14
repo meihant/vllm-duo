@@ -1,0 +1,56 @@
+{
+ "label": "fp8_fixed",
+ "left": "F.short.fixed.same3:0",
+ "right": "F.short.fixed.4:0",
+ "equal_batches": 96,
+ "first_plan_or_prefix": null,
+ "commit": {
+  "changed": 0,
+  "pct": null,
+  "first": [],
+  "all": []
+ },
+ "action": {
+  "changed": 0,
+  "pct": null,
+  "first": [],
+  "all": []
+ },
+ "intended": {
+  "changed": 0,
+  "pct": null,
+  "first": [],
+  "all": []
+ },
+ "mismatch_rows": 13,
+ "kv_diff_layers_1based": [
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20,
+  21,
+  22,
+  23,
+  24,
+  25,
+  26,
+  27,
+  28,
+  29,
+  30,
+  31,
+  32,
+  33,
+  34,
+  35,
+  36
+ ]
+}

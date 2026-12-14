@@ -1,4 +1,4 @@
-"""M2 passthrough worker hook."""
+"""Coordinate synchronous small and large model runners on one device."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from dataclasses import replace
 
 import torch
 from transformers import AutoConfig, AutoTokenizer
+
 from vllm.logger import init_logger
-from vllm.v1.core.kv_cache_utils import get_kv_cache_configs
 from vllm.v1.core.sched.output import (
     CachedRequestData,
     NewRequestData,
@@ -18,11 +18,14 @@ from vllm.v1.worker.gpu_model_runner import GPUModelRunner
 from vllm.v1.worker.gpu_worker import Worker
 
 from .config import DualModelConfig
-from .routers import load_router
+from .kv_cache import build_kv_configs, scheduler_layout
+from .margin_router import MarginRouter
 from .model_runner import DualRuntime
-from .router import LARGE, SMALL, ROUTE_NAMES, DeterministicRouter
+from .router import LARGE, ROUTE_NAMES, SMALL, DeterministicRouter
+from .routers import load_router
 from .scheduler_output import DualStepMetadata
 from .state import DualRequestState, StepPlan
+from .token_routers import CoLLMRouter
 from .trace import JsonlTraceWriter
 
 logger = init_logger(__name__)
@@ -30,7 +33,7 @@ DEFER_LARGE = -2
 
 
 class DualWorker(Worker):
-    """A behavior-identical Worker that proves the custom hook is active."""
+    """Run the configured router and maintain accepted tokens on both runners."""
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -52,10 +55,11 @@ class DualWorker(Worker):
         self.dual_request_states: dict[str, DualRequestState] = {}
         self.large_model_runner: GPUModelRunner | None = None
         self.pending_dual_steps: dict[
-            str, tuple[StepPlan, DualStepMetadata, list[int]]
+            str, tuple[StepPlan, DualStepMetadata]
         ] = {}
-        self.pending_large: dict[tuple[str, int], tuple[StepPlan, DualStepMetadata, list[int]]] = {}
+        self.pending_large: dict[tuple[str, int], tuple[StepPlan, DualStepMetadata]] = {}
         self.pending_small_argmax: dict[tuple[str, int], int] = {}
+        self._pending_planning = None
         self.dual_cleanup_count = 0
         self.dual_trace = JsonlTraceWriter(
             self.dual_model_config.trace_path
@@ -81,7 +85,11 @@ class DualWorker(Worker):
         large_path = self.dual_model_config.large_model
         small_config = AutoConfig.from_pretrained(small_path)
         large_config = AutoConfig.from_pretrained(large_path)
-        for field in ("vocab_size", "eos_token_id", "bos_token_id"):
+        collm = self.dual_model_config.router_type == "collm"
+        fields = ("eos_token_id", "bos_token_id")
+        if not collm:
+            fields += ("vocab_size",)
+        for field in fields:
             small_value = getattr(small_config, field)
             large_value = getattr(large_config, field)
             if small_value != large_value:
@@ -90,7 +98,11 @@ class DualWorker(Worker):
                 )
         small_tokenizer = AutoTokenizer.from_pretrained(small_path)
         large_tokenizer = AutoTokenizer.from_pretrained(large_path)
-        if small_tokenizer.get_vocab() != large_tokenizer.get_vocab():
+        small_vocab = small_tokenizer.get_vocab()
+        large_vocab = large_tokenizer.get_vocab()
+        if collm:
+            CoLLMRouter.check_vocab(small_config, large_config, small_vocab, large_vocab)
+        elif small_vocab != large_vocab:
             raise ValueError("dual model tokenizer vocabularies differ")
         logger.info("DUAL_COMPAT tokenizer_and_config=true")
 
@@ -106,10 +118,8 @@ class DualWorker(Worker):
                 tokenizer=self.dual_model_config.large_model,
                 served_model_name=["large"],
             )
-            # A compact large sub-batch can catch up multiple long histories
-            # even though the public scheduler only advances one token per
-            # request. Size the private runner's token buffers for that worst
-            # case instead of inheriting the public per-step token budget.
+            # Queued flushes are already split at the public token budget.
+            # Immediate catch-up can process the full history of every row.
             large_scheduler_config = replace(
                 large_vllm_config.scheduler_config,
                 max_model_len=large_vllm_config.model_config.max_model_len,
@@ -117,6 +127,8 @@ class DualWorker(Worker):
                     large_vllm_config.model_config.is_encoder_decoder
                 ),
                 max_num_batched_tokens=(
+                    large_vllm_config.scheduler_config.max_num_batched_tokens
+                    if self.dual_model_config.queue_large else
                     large_vllm_config.scheduler_config.max_num_seqs
                     * large_vllm_config.model_config.max_model_len
                 ),
@@ -143,11 +155,16 @@ class DualWorker(Worker):
 
         assert large_vllm_config is not None
         self._check_model_compatibility()
-        if self.dual_model_config.router_checkpoint:
+        if self.dual_model_config.has_token_router:
             self.grpo_router = load_router(
                 self.dual_model_config, self.model_config, self.device, self.model_runner
             )
-        if self.dual_model_config.merge_route_readback:
+        elif self.dual_model_config.margin_delta is not None:
+            self.grpo_router = MarginRouter(
+                self.dual_model_config.margin_delta,
+                fused=self.dual_model_config.merge_margin_readback,
+            )
+        if self.dual_model_config.merge_route_readback or self.dual_model_config.merge_margin_readback:
             self.device_routes = None
             self.merged_readbacks = 0
             self._native_token_readback = self.model_runner._to_list
@@ -169,42 +186,29 @@ class DualWorker(Worker):
             self.dual_model_config.sync_forward_enabled,
         )
 
+    def get_dual_kv_layout(self):
+        return self._dual_kv_layout
+
     def initialize_from_config(self, kv_cache_config) -> None:
         if self.large_model_runner is None:
+            self._dual_kv_layout = None
             super().initialize_from_config(kv_cache_config)
             return
 
-        small_spec = self.model_runner.get_kv_cache_spec()
-        small_kv_config = get_kv_cache_configs(
-            self.vllm_config,
-            [small_spec],
-            [self.dual_model_config.small_kv_cache_bytes],
-        )[0]
+        small_kv_config, large_kv_config = build_kv_configs(self, kv_cache_config)
+        # Capture the scheduler's layout before the runners add private layers.
+        self._dual_kv_layout = scheduler_layout(small_kv_config, large_kv_config)
         super().initialize_from_config(small_kv_config)
-        large_spec = self.large_model_runner.get_kv_cache_spec()
-        large_kv_config = get_kv_cache_configs(
-            self.large_model_runner.vllm_config,
-            [large_spec],
-            [self.dual_model_config.large_kv_cache_bytes],
-        )[0]
-        small_bytes = sum(t.size for t in small_kv_config.kv_cache_tensors)
-        large_bytes = sum(t.size for t in large_kv_config.kv_cache_tensors)
-        outer_bytes = sum(t.size for t in kv_cache_config.kv_cache_tensors)
-        outer_block_bytes = outer_bytes // kv_cache_config.num_blocks
-        if small_bytes > self.dual_model_config.small_kv_cache_bytes:
-            raise AssertionError("small KV allocation exceeds configured budget")
-        if large_bytes > self.dual_model_config.large_kv_cache_bytes:
-            raise AssertionError("large KV allocation exceeds configured budget")
-        if small_bytes + large_bytes > outer_bytes + outer_block_bytes:
-            raise AssertionError("split KV allocations exceed outer budget")
         self.large_model_runner.initialize_kv_cache(large_kv_config)
+        if self.dual_model_config.reuse_packed_history:
+            self.large_model_runner.input_batch.reuse_token_ids = True
         logger.info(
             "DUAL_KV split_pools=true small_blocks=%d large_blocks=%d "
             "small_bytes=%d large_bytes=%d",
             small_kv_config.num_blocks,
             large_kv_config.num_blocks,
-            small_bytes,
-            large_bytes,
+            sum(t.size for t in small_kv_config.kv_cache_tensors),
+            sum(t.size for t in large_kv_config.kv_cache_tensors),
         )
 
     def compile_or_warm_up_model(self) -> None:
@@ -214,12 +218,34 @@ class DualWorker(Worker):
             and not self.model_config.enforce_eager
         ):
             self.large_model_runner.capture_model()
+        if self.dual_model_config.incremental_penalty:
+            from .incremental_penalty import IncrementalPenalty
+
+            penalty = IncrementalPenalty(
+                self.model_runner, self.vllm_config.scheduler_config.max_num_seqs
+            )
+            penalty.install(self.model_runner)
+            penalty.install(self.large_model_runner)
 
     @torch.inference_mode()
     def execute_model(self, scheduler_output):
         flush = getattr(scheduler_output, "dual_flush", None)
         if flush:
             return self._flush_large(scheduler_output, flush)
+        if self.dual_model_config.queue_large and scheduler_output.preempted_req_ids:
+            # Keep the committed public tokens, output index, and GRPO usage.
+            # Both runners must rebuild the evicted KV from public history.
+            evicted = SchedulerOutput.make_empty()
+            evicted.finished_req_ids = set(scheduler_output.preempted_req_ids)
+            self.large_model_runner.execute_model(evicted)
+            for rid in evicted.finished_req_ids:
+                state = self.dual_request_states.get(rid)
+                if state is not None:
+                    key = (rid, state.output_index)
+                    self.pending_large.pop(key, None)
+                    self.pending_small_argmax.pop(key, None)
+                    state.small_num_computed_tokens = 0
+                    state.large_num_computed_tokens = 0
         for finished_req_id in scheduler_output.finished_req_ids:
             if self.dual_model_config.queue_large and finished_req_id in self.dual_request_states:
                 key = (finished_req_id, self.dual_request_states[finished_req_id].output_index)
@@ -260,48 +286,25 @@ class DualWorker(Worker):
         scheduler_metadata = getattr(scheduler_output, "dual_model_metadata", None)
         if scheduler_metadata is None:
             raise RuntimeError("DualScheduler did not attach route metadata")
-        sync_large = self.dual_model_config.mode == "sync"
         self.pending_dual_steps = {}
-        large_req_ids: list[str] = []
         req_ids = self.model_runner.input_batch.req_ids
         actions = None
-        if self.grpo_router is not None:
+        if isinstance(self.grpo_router, MarginRouter):
+            actions = self.grpo_router.decide(self.model_runner.execute_model_state.logits)
+            if self.dual_model_config.merge_margin_readback:
+                actions = self._stage_device_routes(actions)
+            elif self.dual_model_config.force_margin_small:
+                actions = [0] * len(actions)
+        elif self.grpo_router is not None:
             hidden = self.model_runner.execute_model_state.sample_hidden_states
             if self.dual_model_config.merge_route_readback:
                 actions = self._stage_device_routes(self.grpo_router.decide_device(req_ids, hidden))
             else:
                 actions = self.grpo_router.decide(req_ids, hidden)
-        for row, req_id in enumerate(req_ids):
-            if req_id not in scheduler_output.num_scheduled_tokens:
-                continue
-            request = self.model_runner.requests[req_id]
-            if request.prompt_token_ids is None:
-                raise AssertionError("M7 does not support prompt embeddings")
-            history = list(request.prompt_token_ids) + list(request.output_token_ids)
-            state = self.dual_request_states.setdefault(req_id, DualRequestState())
-            if req_id not in scheduler_metadata:
-                raise RuntimeError(f"missing route metadata for {req_id}")
-            scheduled_step = scheduler_metadata[req_id]
-            if actions is not None:
-                before = state.large_num_computed_tokens
-                action = actions[row]
-                scheduled_step = replace(
-                    scheduled_step, route=action, large_before=before,
-                    large_delta=len(history) - before if action == LARGE else 0,
-                )
-            if scheduled_step.output_index != state.output_index:
-                raise AssertionError("scheduler/worker output index mismatch")
-            if scheduled_step.history_len_before != len(history):
-                raise AssertionError("scheduler/worker public history mismatch")
-            if scheduled_step.large_before != state.large_num_computed_tokens:
-                raise AssertionError("scheduler/worker large progress mismatch")
-            plan = state.plan(len(history), scheduled_step.route, sync_large=sync_large)
-            if scheduled_step.large_delta != plan.large_delta:
-                raise AssertionError("scheduler/worker large delta mismatch")
-            self.pending_dual_steps[req_id] = (plan, scheduled_step, history)
-            if sync_large or scheduled_step.route == LARGE:
-                large_req_ids.append(req_id)
-
+        if self.dual_model_config.overlap_sampling:
+            self._pending_planning = (scheduler_output, scheduler_metadata, actions)
+            return output
+        large_req_ids = self._plan_steps(scheduler_output, scheduler_metadata, actions)
         if not large_req_ids or self.dual_model_config.queue_large:
             return output
         large_scheduler_output = self._make_lazy_large_output(
@@ -312,6 +315,60 @@ class DualWorker(Worker):
             raise AssertionError("M4 expects deferred sampling from both runners")
         return output
 
+    def _plan_steps(self, scheduler_output, scheduler_metadata, actions):
+        sync_large = self.dual_model_config.mode == "sync"
+        large_req_ids = []
+        req_ids = self.model_runner.input_batch.req_ids
+        for row, req_id in enumerate(req_ids):
+            if req_id not in scheduler_output.num_scheduled_tokens:
+                continue
+            request = self.model_runner.requests[req_id]
+            if request.prompt_token_ids is None:
+                raise AssertionError("M7 does not support prompt embeddings")
+            history_len = len(request.prompt_token_ids) + len(request.output_token_ids)
+            state = self.dual_request_states.get(req_id)
+            if state is None:
+                state = self.dual_request_states[req_id] = DualRequestState()
+            if req_id not in scheduler_metadata:
+                raise RuntimeError(f"missing route metadata for {req_id}")
+            scheduled_step = scheduler_metadata[req_id]
+            if actions is not None:
+                before = state.large_num_computed_tokens
+                action = actions[row]
+                if self.dual_model_config.compact_steps:
+                    # For merged routing the preliminary action is always SMALL.
+                    # Only deferred rows need an updated immutable metadata object.
+                    if action != SMALL or scheduled_step.large_delta:
+                        raise AssertionError("Expected merged provisional small plan")
+                else:
+                    scheduled_step = replace(
+                        scheduled_step, route=action, large_before=before,
+                        large_delta=history_len - before if action == LARGE else 0,
+                    )
+            if scheduled_step.output_index != state.output_index:
+                raise AssertionError("scheduler/worker output index mismatch")
+            if scheduled_step.history_len_before != history_len:
+                raise AssertionError("scheduler/worker public history mismatch")
+            if not self.dual_model_config.compact_steps and scheduled_step.large_before != state.large_num_computed_tokens:
+                raise AssertionError("scheduler/worker large progress mismatch")
+            route = action if actions is not None else scheduled_step.route
+            plan = state.plan(history_len, route, sync_large=sync_large)
+            if scheduled_step.large_delta != plan.large_delta:
+                raise AssertionError("scheduler/worker large delta mismatch")
+            self.pending_dual_steps[req_id] = (plan, scheduled_step)
+            if sync_large or route == LARGE:
+                large_req_ids.append(req_id)
+
+        return large_req_ids
+
+    @staticmethod
+    def _history_slice(request, start, stop):
+        prompt = request.prompt_token_ids
+        boundary = len(prompt)
+        prefix = prompt[start:min(stop, boundary)]
+        prefix.extend(request.output_token_ids[max(0, start - boundary):max(0, stop - boundary)])
+        return prefix
+
     def _make_lazy_large_output(
         self,
         base: SchedulerOutput,
@@ -320,6 +377,8 @@ class DualWorker(Worker):
     ) -> SchedulerOutput:
         if steps is None:
             steps = self.pending_dual_steps
+        compact = getattr(self, "dual_model_config", None)
+        compact = compact is not None and compact.compact_steps
         new_reqs: list[NewRequestData] = []
         cached_ids: list[str] = []
         cached_block_ids = []
@@ -327,7 +386,7 @@ class DualWorker(Worker):
         cached_output_tokens = []
         num_scheduled_tokens: dict[str, int] = {}
         for req_id in req_ids:
-            plan, scheduled_step, history = steps[req_id]
+            plan, scheduled_step = steps[req_id]
             if plan.large_delta <= 0:
                 raise AssertionError("a LARGE route must schedule at least one token")
             num_scheduled_tokens[req_id] = plan.large_delta
@@ -336,12 +395,17 @@ class DualWorker(Worker):
                 new_reqs.append(
                     NewRequestData(
                         req_id=req_id,
-                        prompt_token_ids=history.copy(),
+                        # Only first use or eviction recovery needs a full prefix.
+                        # Cached requests already track every accepted token.
+                        prompt_token_ids=self._history_slice(
+                            small_request, 0, plan.history_len_before
+                        ),
                         mm_features=[],
                         sampling_params=small_request.sampling_params,
                         pooling_params=small_request.pooling_params,
-                        block_ids=deepcopy(scheduled_step.large_block_ids),
-                        num_computed_tokens=0,
+                        block_ids=(tuple(ids.copy() for ids in scheduled_step.large_block_ids)
+                                   if compact else deepcopy(scheduled_step.large_block_ids)),
+                        num_computed_tokens=plan.large_before,
                         lora_request=small_request.lora_request,
                     )
                 )
@@ -360,7 +424,7 @@ class DualWorker(Worker):
                             strict=True,
                         )
                     )
-                cached_block_ids.append(deepcopy(new_blocks))
+                cached_block_ids.append(new_blocks if compact else deepcopy(new_blocks))
                 cached_computed.append(plan.large_before)
                 cached_output_tokens.append(len(large_request.output_token_ids))
         cached_reqs = CachedRequestData(
@@ -374,7 +438,7 @@ class DualWorker(Worker):
         )
 
         return replace(
-            deepcopy(base),
+            base if compact else deepcopy(base),
             scheduled_new_reqs=new_reqs,
             scheduled_cached_reqs=cached_reqs,
             num_scheduled_tokens=num_scheduled_tokens,
@@ -416,6 +480,11 @@ class DualWorker(Worker):
         if token_ids.shape != (len(actions), 1) or not actions.is_cuda:
             raise RuntimeError("Merged routing requires one sampled token per synchronous row")
         tagged = token_ids.masked_fill(actions[:, None].bool(), DEFER_LARGE)
+        if self.dual_model_config.overlap_sampling:
+            # Sampler and route masking are queued on the GPU. Use that window
+            # for CPU planning before the single synchronous token readback.
+            self._plan_steps(*self._pending_planning)
+            self._pending_planning = None
         rows = self._native_token_readback(tagged)
         self.device_routes = None
         self.merged_readbacks += 1
@@ -429,20 +498,24 @@ class DualWorker(Worker):
             if runner.discard_request_mask.np[row]:
                 continue
             rid = runner.input_batch.req_ids[row]
-            _, meta, history = self.pending_dual_steps[rid]
-            plan = self.dual_request_states[rid].plan(len(history), LARGE)
-            self.pending_dual_steps[rid] = (plan, replace(meta, route=LARGE, large_delta=plan.large_delta), history)
+            _, meta = self.pending_dual_steps[rid]
+            plan = self.dual_request_states[rid].plan(meta.history_len_before, LARGE)
+            self.pending_dual_steps[rid] = (
+                plan,
+                replace(meta, route=LARGE, large_before=plan.large_before,
+                        large_delta=plan.large_delta),
+            )
         return rows
 
     def _sample_or_defer(self, grammar_output):
         runner = self.model_runner
         if (grammar_output is not None or runner.use_async_scheduling or
                 not runner.input_batch.sampling_metadata.all_greedy):
-            raise ValueError("Queued GRPO requires synchronous greedy decoding")
+            raise ValueError("Queued routing requires synchronous greedy decoding")
         batch = runner.input_batch
         validate = self.dual_trace.path is not None
         top = runner.execute_model_state.logits.argmax(-1).tolist() if validate else None
-        merged = self.dual_model_config.merge_route_readback
+        merged = self.dual_model_config.merge_route_readback or self.dual_model_config.merge_margin_readback
         if merged:
             if self.device_routes is None or runner.speculative_config is not None:
                 raise RuntimeError("Missing device routes or unsupported speculative decoding")
@@ -451,7 +524,7 @@ class DualWorker(Worker):
                 raise RuntimeError("Sampler bypassed merged token readback")
         deferred = []
         for rid, step in self.pending_dual_steps.items():
-            plan, meta, _ = step
+            plan, meta = step
             if plan.route == LARGE:
                 key = (rid, meta.output_index)
                 if key in self.pending_large:
@@ -469,7 +542,7 @@ class DualWorker(Worker):
         if not merged:
             output = super().sample_tokens(grammar_output)
         output.dual_deferred = deferred
-        for rid, (plan, meta, _) in self.pending_dual_steps.items():
+        for rid, (plan, meta) in self.pending_dual_steps.items():
             if plan.route == LARGE:
                 continue
             row = batch.req_id_to_index[rid]
@@ -488,6 +561,13 @@ class DualWorker(Worker):
         return output
 
     def _flush_large(self, scheduler_output, keys):
+        for rid, index in keys if self.dual_model_config.large_prefix_cache else ():
+            key = (rid, index)
+            plan, meta = self.pending_large[key]
+            before, hit, blocks = scheduler_output.dual_cache_pages[rid]
+            assert plan.large_before == before
+            plan = replace(plan, large_before=before + hit, large_delta=plan.large_delta - hit)
+            self.pending_large[key] = (plan, replace(meta, large_block_ids=blocks))
         steps = {rid: self.pending_large[(rid, index)] for rid, index in keys}
         private = self._make_lazy_large_output(scheduler_output, list(steps), steps)
         runner = self.large_model_runner
@@ -495,8 +575,10 @@ class DualWorker(Worker):
         if large_output is not None:
             raise RuntimeError("Expected deferred sampling on the private runner")
         validate = self.dual_trace.path is not None
+        logits = runner.execute_model_state.logits
+        if isinstance(self.grpo_router, CoLLMRouter):
+            logits = self.grpo_router.mask_text_logits(logits)
         if validate:
-            logits = runner.execute_model_state.logits
             if not torch.isfinite(logits).all():
                 raise FloatingPointError("Non-finite large logits in queued execution")
             top = logits.argmax(-1).tolist()
@@ -505,15 +587,22 @@ class DualWorker(Worker):
         for rid, index in keys:
             row = output.req_id_to_index[rid]
             token = output.sampled_token_ids[row][0]
-            plan, meta, history = self.pending_large.pop((rid, index))
+            plan, meta = self.pending_large.pop((rid, index))
             state = self.dual_request_states[rid]
             assert state.output_index == index and state.small_num_computed_tokens == plan.history_len_before
             self._append_runner_token(self.model_runner, rid, token)
             state.large_num_computed_tokens = plan.history_len_before
             if validate:
                 assert token == top[row]
-                self._trace_queued(rid, meta, plan, token, self.pending_small_argmax.pop((rid, index)),
-                                   top[row], history[plan.large_before:plan.history_len_before])
+                large_inputs = self._history_slice(
+                    self.model_runner.requests[rid],
+                    plan.large_before,
+                    plan.history_len_before,
+                )
+                self._trace_queued(
+                    rid, meta, plan, token, self.pending_small_argmax.pop((rid, index)),
+                    top[row], large_inputs,
+                )
             self.grpo_router.commit(rid, index, LARGE)
             state.commit_sample()
         return output
@@ -533,8 +622,10 @@ class DualWorker(Worker):
         execute_state = self.model_runner.execute_model_state
         if execute_state is None:
             return super().sample_tokens(grammar_output)
-        if not self.pending_dual_steps:
+        if not self.pending_dual_steps and self._pending_planning is None:
             raise RuntimeError("missing dual step planned before forward")
+        if isinstance(self.grpo_router, CoLLMRouter):
+            self.grpo_router.mask_text_logits(execute_state.logits)
         if self.dual_model_config.queue_large:
             return self._sample_or_defer(grammar_output)
         sync_large = self.dual_model_config.mode == "sync"
@@ -544,7 +635,7 @@ class DualWorker(Worker):
         large_execute_state = self.large_model_runner.execute_model_state
         large_req_ids = [
             req_id
-            for req_id, (plan, _, _) in self.pending_dual_steps.items()
+            for req_id, (plan, _) in self.pending_dual_steps.items()
             if sync_large or plan.route == LARGE
         ]
         if large_req_ids and large_execute_state is None:
@@ -558,6 +649,8 @@ class DualWorker(Worker):
             else None
         )
         validate = self.dual_trace.path is not None
+        if large_logits is not None and isinstance(self.grpo_router, CoLLMRouter):
+            large_logits = self.grpo_router.mask_text_logits(large_logits)
         if validate and large_logits is not None and not torch.isfinite(large_logits).all():
             raise FloatingPointError("large catch-up logits contain NaN or Inf")
         if large_execute_state is not None:
@@ -571,7 +664,9 @@ class DualWorker(Worker):
             ):
                 global_row = self.model_runner.input_batch.req_id_to_index[req_id]
                 if self.pending_dual_steps[req_id][0].route == LARGE:
-                    selected_logits[global_row].copy_(large_logits[large_row])
+                    # Co-LLM shares only the text prefix with the large model.
+                    width = large_logits.shape[-1]
+                    selected_logits[global_row, :width].copy_(large_logits[large_row])
         self.model_runner.execute_model_state = execute_state._replace(
             logits=selected_logits
         )
@@ -589,7 +684,7 @@ class DualWorker(Worker):
         for req_id in self.model_runner.input_batch.req_ids:
             if req_id not in self.pending_dual_steps:
                 continue
-            plan, scheduled_step, history = self.pending_dual_steps[req_id]
+            plan, scheduled_step = self.pending_dual_steps[req_id]
             state = self.dual_request_states[req_id]
             state.commit_forwards(plan, sync_large=sync_large)
             global_row = self.model_runner.input_batch.req_id_to_index[req_id]
@@ -608,14 +703,14 @@ class DualWorker(Worker):
                     "request_id": req_id,
                     "output_index": state.output_index,
                     "route": ROUTE_NAMES[plan.route],
-                    "history_len_before": len(history),
+                    "history_len_before": plan.history_len_before,
                     "small_before": plan.small_before,
                     "small_delta": plan.small_delta,
                     "small_after": state.small_num_computed_tokens,
                     "large_before": plan.large_before,
                     "large_delta": plan.large_delta,
                     "large_input_token_ids": (
-                        history[plan.large_before : plan.history_len_before]
+                        self._history_slice(request, plan.large_before, plan.history_len_before)
                         if sync_large or plan.route == LARGE
                         else []
                     ),

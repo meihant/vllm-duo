@@ -52,7 +52,7 @@ for variant in v1 v2 v3; do
 done
 ```
 
-`--batch B` 设置活跃并发上限。默认合成负载一次提交 4B 个固定请求，每条输入 128 个 token。GSM8K 一次提交原有的 96 道题。每条固定输出 32 个 token，每组预热一次、正式计时三次，关闭详细 trace。`result.json` 中的 `median_tok_s` 是包含 prefill 和 decode 的端到端输出吞吐中位数。双模型每轮的实际 8B 路由率为 `runs[i].large_outputs / (requests × 32)`。
+`--batch B` 设置活跃并发上限。默认合成负载一次提交 4B 个固定请求，每条输入 128 个 token。GSM8K 一次提交原有的 96 道题。`--output-tokens N` 指定每条请求固定生成的 token 数，默认 32；上下文上限和 KV 池随长度调整。每组预热一次、正式计时三次，关闭详细 trace。`result.json` 中的 `median_tok_s` 是包含 prefill 和 decode 的端到端输出吞吐中位数。双模型每轮的实际 8B 路由率为 `runs[i].large_outputs / total_output_tokens`。
 
 计时外核对路由时，用 `--batch 8 --workload check` 分别运行 V2 和 V3，比较两个运行目录的 `actions-tokens.json`。每条请求记录 32 对路由动作和 token ID。
 
@@ -69,6 +69,34 @@ done
 | GSM8K / 96 | 4,071.8 | 4,040.9 | −0.76% | 118 / 3,072 | 20 |
 
 三档的 V2、V3 输出摘要、8B 动作数、8B 前向次数及处理位置数逐轮一致。另在 B=8 逐位置核对了全部 256 对路由动作和 token ID，其中 27 个位置选择 8B。[三轮原始记录](../../artifacts/grpo-blackwell-v3/measurements.json)
+
+### 长输出与显存预算
+
+固定并发基准默认按所有请求同时驻留到最长上下文分配 KV。每请求输入 128、输出 2,048 个 token 时，B=256 的双模型满配需要 59.5 GiB 小模型 KV 和 76.5 GiB 大模型 KV。可在 `benchmarks/benchmark_grpo_router.py` 指定 `--kv-budget-gib 64`。在 V2 下两个池按相同逻辑页数分割这项总预算，纯 8B 使用全部预算。并发上限仍为 256，页不足时允许调度器抢占请求，恢复时按已提交的 token 重算 KV。
+
+`result.json` 中的 `preemptions` 和 `resumptions` 分别是每轮抢占和恢复的次数。`late_mean_resident` 是至少有一个请求进入输出长度最后四分之一时，公共调度步骤的平均驻留请求数。
+
+### 实验开关：跨请求复用 8B prompt KV
+
+在仓库根目录运行以下命令。`--large-prefix-cache` 在 V2 中启用私有 8B 缓存，在纯 8B 模式中启用 vLLM 原生前缀缓存。`--shared-prompt-prefix` 将合成输入的前 96 个 token 替换为第一条的对应 token，保留每条自己的后 32 个。每次正式计时前，benchmark 等待请求结束，清空本组的 8B 前缀缓存并核对重置成功。
+
+```bash
+models=/root/autodl-tmp/models
+python benchmarks/benchmark_grpo_router.py grpo --batch 128 --queue-large \
+  --router-large-threshold 0.6475 --models "$models" \
+  --checkpoint "$models/grpo_switch_policy_2600.pt" \
+  --shared-prompt-prefix --large-prefix-cache --out "$(mktemp -d)/shared-on"
+
+for batch in 128 256; do
+  python benchmarks/benchmark_grpo_router.py large --batch "$batch" --models "$models" \
+    --shared-prompt-prefix --large-prefix-cache --out "$(mktemp -d)/native-on"
+done
+
+python benchmarks/benchmark_8b_known_tokens.py --model "$models/Qwen3-8B" \
+  --out "$(mktemp -d)/micro.json"
+```
+
+将相同并发和输入摘要下的 V2 吞吐中位数除以纯 8B 吞吐中位数，即可得到双方启用缓存时的吞吐比。最后一条命令测量 16 条请求补算 8 个已知 token 的 8B 前向耗时。冷缓存吞吐、实际命中和微测结果见[实验报告](../../artifacts/grpo-blackwell-prefix-kv/report.md)。
 
 ## 复现 V100 小并发基准
 

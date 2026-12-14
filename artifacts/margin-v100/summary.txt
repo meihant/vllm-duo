@@ -1,0 +1,27 @@
+Tesla V100-PCIE-32GB, GSM8K questions 1–32, B=32, context 1024, max batched tokens 4096, FP16, greedy, repetition penalty 1.15, delta 0.2.
+Each observation uses a fresh engine and a 32-token warmup. Three rotated rounds share controls. R denotes E with real routing. G also uses real routing.
+KV storage (bytes) {'A': (6440878080, 0), 'B': (2818572288, 0), 'C': (2818572288, 3623878656), 'D': (2818572288, 3623878656), 'E': (2818572288, 3623878656), 'F': (2818572288, 3623878656), 'G': (2818572288, 3623878656), 'R': (2818572288, 3623878656)}
+A   1539.06 tok/s [1521.14, 1541.32]   4.9907 s  individual [4.9907, 5.0495, 4.9834]
+B   1520.40 tok/s [1517.53, 1535.99]   5.0520 s  individual [5.0615, 5.052, 5.0007]
+C   1317.48 tok/s [1305.56, 1320.92]   5.8301 s  individual [5.8833, 5.8301, 5.8149]
+D   1469.72 tok/s [1436.33, 1489.80]   5.2262 s  individual [5.3477, 5.1557, 5.2262]
+E   1349.09 tok/s [1340.51, 1356.39]   5.6935 s  individual [5.7299, 5.6628, 5.6935]
+F   1471.45 tok/s [1470.43, 1492.10]   5.2200 s  individual [5.1478, 5.22, 5.2237]
+G    526.11 tok/s [511.88, 534.54]  14.8278 s  individual [15.2399, 14.5939, 14.8278]
+R    502.65 tok/s [498.69, 512.31]  15.5198 s  individual [15.643, 15.2272, 15.5198]
+C 7681 Counter({'stop': 32}) 0 0 0 d295b09ae132c19778b503625139b3dad3dc2d06d95afa73c91020d08f1cf24f
+E-real 7801 Counter({'stop': 32}) 577 205 9301 e610492aa89f487bce8629959a52f8cacbacf1b5132ef4ecd296165e540671fd
+A to B: median time difference -0.0612 s, throughput -1.21%, seconds saved by round [-0.0708, -0.0025, -0.0173]
+A to C: median time difference -0.8393 s, throughput -14.40%, seconds saved by round [-0.8926, -0.7806, -0.8315]
+B to C: median time difference -0.7781 s, throughput -13.35%, seconds saved by round [-0.8218, -0.7781, -0.8142]
+C to D: median time difference +0.6039 s, throughput +11.56%, seconds saved by round [0.5356, 0.6743, 0.5887]
+B to D: median time difference -0.1742 s, throughput -3.33%, seconds saved by round [-0.2861, -0.1038, -0.2255]
+C to E: median time difference +0.1366 s, throughput +2.40%, seconds saved by round [0.1534, 0.1672, 0.1214]
+E to F: median time difference +0.4734 s, throughput +9.07%, seconds saved by round [0.5822, 0.4428, 0.4698]
+D to F: median time difference +0.0061 s, throughput +0.12%, seconds saved by round [0.1999, -0.0643, 0.0025]
+R to G: median time difference +0.6919 s, throughput +4.67%, seconds saved by round [0.4031, 0.6333, 0.6919]
+profile C {'calls': 608, 'route_readbacks': 608, 'cpu_readback_ms': 3590.355948, 'cuda_ms': {'softmax': 52.6233606338501, 'top2': 104.07321523874998, 'gap_threshold_cast': 7.453696170821786}}
+profile E {'calls': 608, 'route_readbacks': 608, 'cpu_readback_ms': 3508.997304, 'cuda_ms': {'fused_gap': 11.13088011648506, 'threshold_cast': 5.651456141844392}}
+profile F {'decisions': 7681, 'raw_large': 591, 'calls': 608, 'route_readbacks': 0, 'cpu_readback_ms': 0.0, 'cuda_ms': {'fused_gap': 11.236352121457458, 'threshold_cast': 5.984256110154092}}
+replay {'rows': 7681, 'steps': 608, 'raw_large': 591, 'mean_abs': 7.028756954241544e-08, 'p99_abs': 2.980232238769531e-07, 'max_abs': 5.960464477539062e-07, 'flips': 0, 'nearest_threshold': 4.3198466300964355e-05, 'near': {'0.0001': {'rows': 1, 'flips': 0}, '0.001': {'rows': 11, 'flips': 0}, '0.01': {'rows': 53, 'flips': 0}}}
+G audit {'route_d2h_events': [], 'request_id': '7', 'output_index': 0, 'dense_before': 82, 'small_kv_before': 0, 'small_kv_after': 82, 'output_before': 0, 'output_deferred': 0, 'output_flushed': 1, 'private_8b_token': 10061, 'public_token': 10061, 'warmup_actions_tokens_sha256': 'a2183bfac4c09c4aace8fa6f7a497d1f47ff1e54a18dbb132caa50ce61274f16', 'merged_readbacks': 639}

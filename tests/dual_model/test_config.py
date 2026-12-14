@@ -46,3 +46,31 @@ def test_grpo_threshold_cli():
             parser.parse_args(["--router-thresholds", value])
     with pytest.raises(ValueError, match="router_large_threshold"):
         DualModelConfig(router_large_threshold=float("nan"))
+
+
+def test_margin_v4_requires_queued_lazy_routing():
+    cfg = DualModelConfig(margin_v4=True, enabled=True, sync_forward_enabled=True,
+                          mode="lazy", queue_large=True)
+    assert cfg.grpo_variant == "v4"
+    assert cfg.margin_delta == 0.2
+    assert cfg.merge_margin_readback and cfg.routes_in_worker
+    assert not cfg.has_token_router
+    assert DualModelConfig.from_additional_config({"dual_model": cfg.to_dict()}) == cfg
+    for override in ({"margin_delta": 0.3}, {"queue_large": False}, {"router_checkpoint": "policy.pt"},
+                     {"mode": "sync"}, {"forced_routes": [0]}):
+        with pytest.raises(ValueError):
+            DualModelConfig(**{**cfg.to_dict(), **override})
+
+
+def test_margin_and_checkpoint_routing_are_mutually_exclusive():
+    base = dict(enabled=True, mode="lazy", sync_forward_enabled=True, queue_large=True)
+    margin = DualModelConfig(**base, margin_delta=0.0, merge_margin_readback=True)
+    assert DualModelConfig.from_additional_config({"dual_model": margin.to_dict()}) == margin
+    with pytest.raises(ValueError, match="checkpoint or margin_delta"):
+        DualModelConfig(**base)
+    for router in ("grpo", "canary_native_three_margin", "comb_jellies"):
+        checkpoint = dict(router_type=router, router_checkpoint="router.pt",
+                          router_source="source")
+        DualModelConfig(**base, **checkpoint)
+        with pytest.raises(ValueError, match="Margin routing"):
+            DualModelConfig(**base, **checkpoint, margin_delta=0.2)

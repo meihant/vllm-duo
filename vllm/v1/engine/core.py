@@ -249,6 +249,13 @@ class EngineCore:
 
         # Initialize kv cache and warmup the execution
         self.model_executor.initialize_from_config(kv_cache_configs)
+        # The single-GPU dual worker splits the outer pool after both runners
+        # report their KV specs. Use its actual block counts and cache groups.
+        if vllm_config.parallel_config.worker_cls == "vllm_dual.worker.DualWorker":
+            [layout] = self.model_executor.collective_rpc("get_dual_kv_layout")
+            if layout is not None:
+                scheduler_kv_cache_config = layout
+                num_gpu_blocks = layout.num_blocks
 
         elapsed = time.time() - start
         logger.info_once(

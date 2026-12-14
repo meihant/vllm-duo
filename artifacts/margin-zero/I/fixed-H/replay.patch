@@ -1,0 +1,79 @@
+diff --git a/benchmarks/benchmark_margin_zero.py b/benchmarks/benchmark_margin_zero.py
+index 6633d2f..cd50e45 100644
+--- a/benchmarks/benchmark_margin_zero.py
++++ b/benchmarks/benchmark_margin_zero.py
+@@ -1,5 +1,6 @@
+ """One fresh-engine observation in the rotated GSM8K zero-large experiment."""
+ import argparse
++import gzip
+ import hashlib
+ import json
+ import os
+@@ -172,6 +173,47 @@ def run(group, out, diagnostic=None):
+             return commit(rid, index, action)
+ 
+         worker.grpo_router.commit = observed_commit
++    mode = os.environ["TRAJECTORY_MODE"]
++    assert mode in ("record", "replay") and not events
++    path = Path(os.environ["TRAJECTORY_PATH"])
++    if mode == "replay":
++        from vllm_dual.worker import DEFER_LARGE
++        with gzip.open(path, "rt") as f:
++            trajectory = json.load(f)
++        by_request = {row["rid"]: row for row in trajectory}
++        assert len(by_request) == len(prompts)
++        native_small = worker._native_token_readback
++        private = worker.large_model_runner
++        native_large = private._to_list
++
++        def fixed_small(tagged):
++            # The normal Margin, sampler, GPU tag and D2H readback all ran.
++            # Replace the CPU tag before the merged hook defers or writes history.
++            rows = native_small(tagged)
++            for rid, row in zip(worker.model_runner.input_batch.req_ids, rows, strict=True):
++                record = by_request[rid]
++                index = worker.dual_request_states[rid].output_index
++                row[0] = DEFER_LARGE if record["actions"][index] else record["tokens"][index]
++            return rows
++
++        def fixed_large(sampled):
++            # The private sampler writes its own history immediately after _to_list.
++            rows = native_large(sampled)
++            for rid, row in zip(private.input_batch.req_ids, rows, strict=True):
++                index = worker.dual_request_states[rid].output_index
++                row[0] = by_request[rid]["tokens"][index]
++            return rows
++
++        worker._native_token_readback = fixed_small
++        private._to_list = fixed_large
++
++    native_commit = worker.grpo_router.commit
++    def track_commit(rid, index, action):
++        actions = route_actions.setdefault(rid, bytearray())
++        assert index == len(actions)
++        actions.append(action)
++        native_commit(rid, index, action)
++    worker.grpo_router.commit = track_commit
+     sampling = params(None)
+     with patch.object(scheduler,"schedule",observe_schedule), patch.object(GPUModelRunner,"execute_model",observe_forward):
+         torch.cuda.synchronize()
+@@ -190,6 +232,19 @@ def run(group, out, diagnostic=None):
+         assert list(map(len, actions)) == list(map(len, tokens))
+         assert sum(map(sum, actions)) == worker.grpo_router.committed[1]
+         stats["request_route_sha256"] = [hashlib.sha256(a).hexdigest() for a in actions]
++    records = [dict(rid=o.request_id, prompt_ids=prompt, tokens=t,
++                    actions=list(route_actions[o.request_id]), end=len(t),
++                    finish=o.outputs[0].finish_reason, stop=o.outputs[0].stop_reason)
++               for o, prompt, t in zip(outputs, ids, tokens)]
++    assert all(len(r["actions"]) == r["end"] for r in records)
++    stats["request_route_sha256"] = [hashlib.sha256(bytes(r["actions"])).hexdigest() for r in records]
++    if mode == "record":
++        with gzip.open(path, "wt") as f:
++            json.dump(records, f)
++        with gzip.open(out / "text.json.gz", "wt") as f:
++            json.dump([o.outputs[0].text for o in outputs], f)
++    else:
++        assert records == trajectory, "token, action, prompt, ID or stop mismatch"
+     total = sum(map(len,tokens))
+     if real:
+         assert sum(worker.grpo_router.committed) == total

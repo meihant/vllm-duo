@@ -1,0 +1,158 @@
+{
+  "label": "C.1",
+  "group": "C",
+  "seconds": 458.11872716480866,
+  "output": 742260,
+  "tps": 1620.235008932458,
+  "questions": 256,
+  "accuracy": 0.60546875,
+  "gpu": 86.26200873362446,
+  "joules": 154998.17871381307,
+  "J1k": 208.81925297579429,
+  "power_dt_max": 0.20031500793993473,
+  "peak_mib": 77887.3125,
+  "torch_peak": 74.20703125,
+  "finish": {
+    "stop": 232,
+    "length": 24
+  },
+  "lengths": {
+    "min": 348.0,
+    "p10": 658.0,
+    "median": 2039.5,
+    "p90": 7308.0,
+    "p95": 7918.25,
+    "max": 8055.0,
+    "mean": 2899.453125
+  },
+  "ratio": 0.24542343653167353,
+  "last_large": {
+    "min": 341.0,
+    "p10": 650.5,
+    "median": 2034.0,
+    "p90": 7038.0,
+    "p95": 7895.75,
+    "max": 8050.0,
+    "mean": 2866.1015625
+  },
+  "never": 0,
+  "initial": {
+    "small": 14042,
+    "large": 14562
+  },
+  "final": {
+    "free": {
+      "small": 14042,
+      "large": 14562
+    },
+    "runner_refs": {
+      "small": 0,
+      "large": 0
+    },
+    "pending": [
+      0,
+      0
+    ],
+    "scheduler": 0,
+    "worker": 0
+  },
+  "N": 317,
+  "V": 61,
+  "again": 256,
+  "maximum": 13,
+  "short": 102,
+  "resumed": 317,
+  "T": {
+    "small": 1081640,
+    "large": 1052969
+  },
+  "U": {
+    "small": 798893,
+    "large": 790355
+  },
+  "R": {
+    "small": 282747,
+    "large": 262614
+  },
+  "old_large": 790355,
+  "unattributed": {},
+  "rollback": 0,
+  "APC": 0,
+  "blocked": {},
+  "fallback": 0,
+  "failed": {
+    "small.RUNNING": 317,
+    "small.PREEMPTED": 4226,
+    "small.WAITING": 6
+  },
+  "preempt_by_pool": {
+    "small": 317
+  },
+  "classes": {
+    "first": 546,
+    "single": 67102,
+    "multi": 114520
+  },
+  "forwards": {
+    "small": 16906,
+    "large": 7326
+  },
+  "rows": {
+    "small": {
+      "mean": 43.90784336921803,
+      "p50": 38.0,
+      "p90": 97.0,
+      "peak": 128,
+      "min": 1
+    },
+    "large": {
+      "mean": 24.865956865956868,
+      "p50": 18.0,
+      "p90": 64.0,
+      "peak": 93,
+      "min": 1
+    }
+  },
+  "positions": {
+    "small": {
+      "mean": 63.979652194487166,
+      "p50": 38.0,
+      "p90": 103.0,
+      "peak": 28967,
+      "min": 1
+    },
+    "large": {
+      "mean": 143.73041223041224,
+      "p50": 85.0,
+      "p90": 236.0,
+      "peak": 5975,
+      "min": 1
+    }
+  },
+  "active": {
+    "mean": 52.80901287553648,
+    "p50": 49.0,
+    "p90": 128.0,
+    "peak": 128,
+    "min": 1
+  },
+  "pending_peak": 93,
+  "pool_peak": {
+    "small": 14042,
+    "large": 14042
+  },
+  "recompute": {
+    "first": {
+      "small": 40597,
+      "large": 34083
+    },
+    "again": {
+      "small": 242150,
+      "large": 228531
+    },
+    "short": {
+      "small": 86338,
+      "large": 77647
+    }
+  }
+}

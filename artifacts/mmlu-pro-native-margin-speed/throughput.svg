@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="478" viewBox="0 0 1080 478" role="img" aria-labelledby="title desc">
+<title id="title">MMLU-Pro 批量与输出吞吐</title>
+<desc id="desc">在 RTX PRO 6000 上对比 64 和 256 题两种批量，左图按停止条件生成，右图固定生成 512 token。</desc>
+<rect width="1080" height="478" fill="#fafbf9"/>
+<g font-family="system-ui, PingFang SC, Microsoft YaHei, sans-serif" fill="#1c3140">
+<text x="32" y="42" font-size="25" font-weight="700" text-anchor="start" fill="#1c3140">MMLU-Pro   /   批量与输出吞吐</text>
+<line x1="788" y1="34" x2="826" y2="34" stroke="#006e68" stroke-width="3" />
+<circle cx="807" cy="34" r="7" fill="#006e68" stroke="white" stroke-width="1.5"/>
+<text x="836" y="40" font-size="16" font-weight="600" text-anchor="start" fill="#1c3140">双模型</text>
+<line x1="920" y1="34" x2="958" y2="34" stroke="#a74812" stroke-width="3" stroke-dasharray="7 4"/>
+<rect x="933" y="28" width="12" height="12" fill="#a74812" stroke="white" stroke-width="1.5"/>
+<text x="968" y="40" font-size="16" font-weight="600" text-anchor="start" fill="#1c3140">纯 8B</text>
+<rect x="24" y="69" width="510" height="346" rx="12" fill="white" stroke="#e2e8e6"/>
+<text x="44" y="102" font-size="19" font-weight="650" text-anchor="start" fill="#1c3140">按停止条件生成</text>
+<text x="514" y="101" font-size="14" font-weight="500" text-anchor="end" fill="#566872">输出 token/s</text>
+<line x1="102" y1="362" x2="514" y2="362" stroke="#b4c0c4" stroke-width="1" />
+<text x="91" y="367" font-size="14" font-weight="400" text-anchor="end" fill="#566872">0</text>
+<line x1="102" y1="307" x2="514" y2="307" stroke="#e4ebe9" stroke-width="1" />
+<text x="91" y="312" font-size="14" font-weight="400" text-anchor="end" fill="#566872">750</text>
+<line x1="102" y1="252" x2="514" y2="252" stroke="#e4ebe9" stroke-width="1" />
+<text x="91" y="257" font-size="14" font-weight="400" text-anchor="end" fill="#566872">1,500</text>
+<line x1="102" y1="197" x2="514" y2="197" stroke="#e4ebe9" stroke-width="1" />
+<text x="91" y="202" font-size="14" font-weight="400" text-anchor="end" fill="#566872">2,250</text>
+<line x1="102" y1="142" x2="514" y2="142" stroke="#e4ebe9" stroke-width="1" />
+<text x="91" y="147" font-size="14" font-weight="400" text-anchor="end" fill="#566872">3,000</text>
+<line x1="184" y1="274.66660131604095" x2="432" y2="196.27128277936941" stroke="#a74812" stroke-width="3" stroke-dasharray="8 5"/>
+<rect x="178" y="268.66660131604095" width="12" height="12" fill="#a74812" stroke="white" stroke-width="1.5"/>
+<rect x="426" y="190.27128277936941" width="12" height="12" fill="#a74812" stroke="white" stroke-width="1.5"/>
+<line x1="184" y1="278.3205257698388" x2="432" y2="252.37769283452477" stroke="#006e68" stroke-width="3" />
+<circle cx="184" cy="278.3205257698388" r="7" fill="#006e68" stroke="white" stroke-width="1.5"/>
+<circle cx="432" cy="252.37769283452477" r="7" fill="#006e68" stroke="white" stroke-width="1.5"/>
+<text x="184" y="392" font-size="16" font-weight="550" text-anchor="middle" fill="#1c3140">Batch 64</text>
+<text x="170" y="294.9935635429399" font-size="17" font-weight="650" text-anchor="end" fill="#006e68">1,141</text>
+<text x="170" y="269.9935635429399" font-size="17" font-weight="650" text-anchor="end" fill="#a74812">1,191</text>
+<text x="432" y="392" font-size="16" font-weight="550" text-anchor="middle" fill="#1c3140">Batch 256</text>
+<text x="446" y="258.37769283452474" font-size="17" font-weight="650" text-anchor="start" fill="#006e68">1,495</text>
+<text x="446" y="202.27128277936941" font-size="17" font-weight="650" text-anchor="start" fill="#a74812">2,260</text>
+<rect x="546" y="69" width="510" height="346" rx="12" fill="white" stroke="#e2e8e6"/>
+<text x="566" y="102" font-size="19" font-weight="650" text-anchor="start" fill="#1c3140">每题固定生成 512 token</text>
+<text x="1036" y="101" font-size="14" font-weight="500" text-anchor="end" fill="#566872">输出 token/s</text>
+<line x1="624" y1="362" x2="1036" y2="362" stroke="#b4c0c4" stroke-width="1" />
+<text x="613" y="367" font-size="14" font-weight="400" text-anchor="end" fill="#566872">0</text>
+<line x1="624" y1="307" x2="1036" y2="307" stroke="#e4ebe9" stroke-width="1" />
+<text x="613" y="312" font-size="14" font-weight="400" text-anchor="end" fill="#566872">2,000</text>
+<line x1="624" y1="252" x2="1036" y2="252" stroke="#e4ebe9" stroke-width="1" />
+<text x="613" y="257" font-size="14" font-weight="400" text-anchor="end" fill="#566872">4,000</text>
+<line x1="624" y1="197" x2="1036" y2="197" stroke="#e4ebe9" stroke-width="1" />
+<text x="613" y="202" font-size="14" font-weight="400" text-anchor="end" fill="#566872">6,000</text>
+<line x1="624" y1="142" x2="1036" y2="142" stroke="#e4ebe9" stroke-width="1" />
+<text x="613" y="147" font-size="14" font-weight="400" text-anchor="end" fill="#566872">8,000</text>
+<line x1="706" y1="274.27785042602926" x2="954" y2="195.22251275213088" stroke="#a74812" stroke-width="3" stroke-dasharray="8 5"/>
+<rect x="700" y="268.27785042602926" width="12" height="12" fill="#a74812" stroke="white" stroke-width="1.5"/>
+<rect x="948" y="189.22251275213088" width="12" height="12" fill="#a74812" stroke="white" stroke-width="1.5"/>
+<line x1="706" y1="281.8432475212709" x2="954" y2="241.89400899922873" stroke="#006e68" stroke-width="3" />
+<circle cx="706" cy="281.8432475212709" r="7" fill="#006e68" stroke="white" stroke-width="1.5"/>
+<circle cx="954" cy="241.89400899922873" r="7" fill="#006e68" stroke="white" stroke-width="1.5"/>
+<text x="706" y="392" font-size="16" font-weight="550" text-anchor="middle" fill="#1c3140">Batch 64</text>
+<text x="692" y="296.56054897365004" font-size="17" font-weight="650" text-anchor="end" fill="#006e68">2,915</text>
+<text x="692" y="271.56054897365004" font-size="17" font-weight="650" text-anchor="end" fill="#a74812">3,190</text>
+<text x="954" y="392" font-size="16" font-weight="550" text-anchor="middle" fill="#1c3140">Batch 256</text>
+<text x="968" y="247.89400899922873" font-size="17" font-weight="650" text-anchor="start" fill="#006e68">4,367</text>
+<text x="968" y="201.22251275213088" font-size="17" font-weight="650" text-anchor="start" fill="#a74812">6,065</text>
+<text x="32" y="450" font-size="15" font-weight="400" text-anchor="start" fill="#455966">RTX PRO 6000  ·  Qwen3-0.6B + 8B  ·  阈值 0.2  ·  按停止条件生成各测 1 次，定长取 3 次中位数。仅标记处为实测值。</text>
+</g></svg>

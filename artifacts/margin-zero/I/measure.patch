@@ -1,0 +1,70 @@
+diff --git a/benchmarks/benchmark_margin_zero.py b/benchmarks/benchmark_margin_zero.py
+index 6e96be1..6633d2f 100644
+--- a/benchmarks/benchmark_margin_zero.py
++++ b/benchmarks/benchmark_margin_zero.py
+@@ -85,12 +85,25 @@ def run(group, out, diagnostic=None):
+         return SamplingParams(temperature=0, repetition_penalty=1.15, max_tokens=max_tokens,
+                               stop_token_ids=[151643,151645], ignore_eos=False)
+     stats = dict(recompute_positions=0, preemptions=0, resumptions=0, large_positions=0, large_forwards=0, peak_active=0)
++    stats["small_forwards"] = 0
++    events = []
++    route_actions = {}
+     execute = GPUModelRunner.execute_model
+     schedule = scheduler.schedule
+     def observe_forward(runner, sched, *args, **kwargs):
+         if c and runner is worker.large_model_runner and sched.total_num_scheduled_tokens:
++            if events:
++                begin, end = events[stats["large_forwards"]]
++                stream = torch.cuda.current_stream()
++                begin.record(stream)
+             stats["large_forwards"] += 1
+             stats["large_positions"] += sched.total_num_scheduled_tokens
++            result = execute(runner, sched, *args, **kwargs)
++            if events:
++                end.record(stream)
++            return result
++        if runner is worker.model_runner and sched.total_num_scheduled_tokens:
++            stats["small_forwards"] += 1
+         return execute(runner, sched, *args, **kwargs)
+     def observe_schedule():
+         result = schedule()
+@@ -141,6 +154,24 @@ def run(group, out, diagnostic=None):
+         monitor = EventProfile(group, worker.grpo_router.delta, 8192 + 512)
+     if monitor is not None:
+         worker.grpo_router.decide = monitor
++    if hasattr(scheduler, "grace_turns"):
++        assert scheduler.graced_head is None
++        scheduler.grace_turns = scheduler.grace_with_arrivals = scheduler.grace_added_requests = 0
++    if os.getenv("MARGIN_I_DIAG") == "1":
++        events = [(torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True))
++                  for _ in range(8192)]
++        for pair in events:
++            for event in pair:
++                event.record()
++        commit = worker.grpo_router.commit
++
++        def observed_commit(rid, index, action):
++            actions = route_actions.setdefault(rid, bytearray())
++            assert len(actions) == index
++            actions.append(action)
++            return commit(rid, index, action)
++
++        worker.grpo_router.commit = observed_commit
+     sampling = params(None)
+     with patch.object(scheduler,"schedule",observe_schedule), patch.object(GPUModelRunner,"execute_model",observe_forward):
+         torch.cuda.synchronize()
+@@ -151,6 +182,14 @@ def run(group, out, diagnostic=None):
+     tokens = [list(o.outputs[0].token_ids) for o in outputs]
+     assert len(outputs)==512 and all(list(o.prompt_token_ids)==i for o,i in zip(outputs,ids))
+     assert all(len(t)>0 and len(t)+len(i)<=8192 for i,t in zip(ids,tokens))
++    for field in ("grace_turns", "grace_with_arrivals", "grace_added_requests"):
++        stats[field] = getattr(scheduler, field, 0)
++    if events:
++        stats["large_forward_ms"] = sum(a.elapsed_time(b) for a,b in events[:stats["large_forwards"]])
++        actions = [route_actions[o.request_id] for o in outputs]
++        assert list(map(len, actions)) == list(map(len, tokens))
++        assert sum(map(sum, actions)) == worker.grpo_router.committed[1]
++        stats["request_route_sha256"] = [hashlib.sha256(a).hexdigest() for a in actions]
+     total = sum(map(len,tokens))
+     if real:
+         assert sum(worker.grpo_router.committed) == total

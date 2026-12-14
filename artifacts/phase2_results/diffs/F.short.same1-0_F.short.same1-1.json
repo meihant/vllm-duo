@@ -1,0 +1,102 @@
+{
+ "a": "F.short.same1:0",
+ "b": "F.short.same1:1",
+ "counts": {
+  "small": 13764,
+  "pages": 16807,
+  "large": 3043
+ },
+ "first": {
+  "pages": {
+   "model": "small",
+   "steps": [
+    1,
+    1
+   ],
+   "shapes": [
+    [
+     "NONE",
+     32590,
+     null
+    ],
+    [
+     "NONE",
+     32590,
+     null
+    ]
+   ],
+   "indices": [
+    0,
+    0
+   ],
+   "pair": [
+    {
+     "i": 0,
+     "id": 10685,
+     "idx": 1,
+     "prefix": "e227c6111adb5afacddd3eea4e01fe558270da93783acbd09fdbfec00275f12d",
+     "kv": [
+      0,
+      0
+     ],
+     "pos": [
+      0,
+      153
+     ],
+     "slots": "44fbf71aa1f2a498bcc10facdb701c33c9fbe5865cd4438f5f3ffe3fb95e7fb0",
+     "pages": "786d388cca4add48477b2e1bdbd624ca1fcc6f95f2e752dbded9b025552d20cd",
+     "lastslot": 74968,
+     "raw": [
+      [
+       151667,
+       151644
+      ],
+      [
+       31.75,
+       22.25
+      ]
+     ],
+     "sample": 151667,
+     "score": 2.0542081983876415e-05,
+     "margin": -0.19997945791801613,
+     "intended": 0,
+     "action": 0,
+     "commit": 151667
+    },
+    {
+     "i": 0,
+     "id": 10685,
+     "idx": 1,
+     "prefix": "e227c6111adb5afacddd3eea4e01fe558270da93783acbd09fdbfec00275f12d",
+     "kv": [
+      0,
+      0
+     ],
+     "pos": [
+      0,
+      153
+     ],
+     "slots": "81943e322673179ef6a95403e2f873c1066f8d9c8355103ca6d814caabaf5fe6",
+     "pages": "add7bc2319b47047d6f3ff6422d47bd9ac1a42341e3c0495765d08014b9228ac",
+     "lastslot": 147368,
+     "raw": [
+      [
+       151667,
+       151644
+      ],
+      [
+       31.75,
+       22.25
+      ]
+     ],
+     "sample": 151667,
+     "score": 2.0542081983876415e-05,
+     "margin": -0.19997945791801613,
+     "intended": 0,
+     "action": 0,
+     "commit": 151667
+    }
+   ]
+  }
+ }
+}
