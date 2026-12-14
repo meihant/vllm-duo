@@ -22,8 +22,9 @@ router to choose which model generates each token or span.
 | Canary | Qwen3-0.6B | Qwen3-8B | [Checkpoints](https://github.com/meihant/Canary/tree/main/checkpoints) |
 
 Separate KV caches keep both models aligned with the accepted output. It supports local inference
-and an OpenAI-compatible server with the same configuration. The examples use
-Qwen3-0.6B and Qwen3-8B.
+and an OpenAI-compatible server with the same configuration. The setup below uses
+Qwen3-0.6B and Qwen3-8B. For CITER and Co-LLM, see the [32B setup](docs/supported_routers.md#citer).
+Co-LLM also requires its trained small model.
 
 ## Environment setup
 
@@ -34,7 +35,7 @@ environment and reuses vLLM 0.11.2 precompiled binaries.
 ```bash
 conda create -n vllm-duo python=3.12 pip git git-lfs -y
 conda activate vllm-duo
-GIT_LFS_SKIP_SMUDGE=1 git clone --branch main https://github.com/meihant/vllm-duo.git
+GIT_LFS_SKIP_SMUDGE=1 git clone --branch v1.4 https://github.com/meihant/vllm-duo.git
 cd vllm-duo
 
 python -m pip install torch==2.9.0 torchvision==0.24.0 torchaudio==2.9.0 \
@@ -50,8 +51,14 @@ huggingface-cli download Qwen/Qwen3-0.6B --local-dir models/Qwen3-0.6B
 huggingface-cli download Qwen/Qwen3-8B --local-dir models/Qwen3-8B
 ```
 
-Choose a router from the [supported routers](https://github.com/meihant/vllm-duo/blob/main/docs/supported_routers.md), prepare
-its source and checkpoint, and copy its example configuration to `router.json`.
+For a first run with entropy routing, copy the example configuration.
+
+```bash
+cp examples/routers/entropy.json router.json
+```
+
+For other policies, follow the [router instructions](docs/supported_routers.md)
+and copy the corresponding example configuration to `router.json`.
 Set `model` to the small-model path. Under `additional_config.dual_model`, set
 `large_model`, `router_type`, `router_source`, and `router_checkpoint` as needed.
 Relative paths are resolved from the working directory; run the following

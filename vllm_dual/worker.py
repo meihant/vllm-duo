@@ -7,6 +7,7 @@ from dataclasses import replace
 
 import torch
 from transformers import AutoConfig, AutoTokenizer
+
 from vllm.logger import init_logger
 from vllm.v1.core.kv_cache_utils import get_kv_cache_configs
 from vllm.v1.core.sched.output import (
@@ -19,11 +20,12 @@ from vllm.v1.worker.gpu_worker import Worker
 
 from .config import DualModelConfig
 from .margin_router import MarginRouter
-from .routers import load_router
 from .model_runner import DualRuntime
-from .router import LARGE, SMALL, ROUTE_NAMES, DeterministicRouter
+from .router import LARGE, ROUTE_NAMES, SMALL, DeterministicRouter
+from .routers import load_router
 from .scheduler_output import DualStepMetadata
 from .state import DualRequestState, StepPlan
+from .token_routers import CoLLMRouter
 from .trace import JsonlTraceWriter
 
 logger = init_logger(__name__)
@@ -82,7 +84,11 @@ class DualWorker(Worker):
         large_path = self.dual_model_config.large_model
         small_config = AutoConfig.from_pretrained(small_path)
         large_config = AutoConfig.from_pretrained(large_path)
-        for field in ("vocab_size", "eos_token_id", "bos_token_id"):
+        collm = self.dual_model_config.router_type == "collm"
+        fields = ("eos_token_id", "bos_token_id")
+        if not collm:
+            fields += ("vocab_size",)
+        for field in fields:
             small_value = getattr(small_config, field)
             large_value = getattr(large_config, field)
             if small_value != large_value:
@@ -91,7 +97,11 @@ class DualWorker(Worker):
                 )
         small_tokenizer = AutoTokenizer.from_pretrained(small_path)
         large_tokenizer = AutoTokenizer.from_pretrained(large_path)
-        if small_tokenizer.get_vocab() != large_tokenizer.get_vocab():
+        small_vocab = small_tokenizer.get_vocab()
+        large_vocab = large_tokenizer.get_vocab()
+        if collm:
+            CoLLMRouter.check_vocab(small_config, large_config, small_vocab, large_vocab)
+        elif small_vocab != large_vocab:
             raise ValueError("dual model tokenizer vocabularies differ")
         logger.info("DUAL_COMPAT tokenizer_and_config=true")
 
@@ -144,7 +154,7 @@ class DualWorker(Worker):
 
         assert large_vllm_config is not None
         self._check_model_compatibility()
-        if self.dual_model_config.router_checkpoint:
+        if self.dual_model_config.has_token_router:
             self.grpo_router = load_router(
                 self.dual_model_config, self.model_config, self.device, self.model_runner
             )
@@ -475,7 +485,7 @@ class DualWorker(Worker):
         runner = self.model_runner
         if (grammar_output is not None or runner.use_async_scheduling or
                 not runner.input_batch.sampling_metadata.all_greedy):
-            raise ValueError("Queued GRPO requires synchronous greedy decoding")
+            raise ValueError("Queued routing requires synchronous greedy decoding")
         batch = runner.input_batch
         validate = self.dual_trace.path is not None
         top = runner.execute_model_state.logits.argmax(-1).tolist() if validate else None
@@ -539,8 +549,10 @@ class DualWorker(Worker):
         if large_output is not None:
             raise RuntimeError("Expected deferred sampling on the private runner")
         validate = self.dual_trace.path is not None
+        logits = runner.execute_model_state.logits
+        if isinstance(self.grpo_router, CoLLMRouter):
+            logits = self.grpo_router.mask_text_logits(logits)
         if validate:
-            logits = runner.execute_model_state.logits
             if not torch.isfinite(logits).all():
                 raise FloatingPointError("Non-finite large logits in queued execution")
             top = logits.argmax(-1).tolist()
@@ -582,6 +594,8 @@ class DualWorker(Worker):
             return super().sample_tokens(grammar_output)
         if not self.pending_dual_steps:
             raise RuntimeError("missing dual step planned before forward")
+        if isinstance(self.grpo_router, CoLLMRouter):
+            self.grpo_router.mask_text_logits(execute_state.logits)
         if self.dual_model_config.queue_large:
             return self._sample_or_defer(grammar_output)
         sync_large = self.dual_model_config.mode == "sync"
@@ -605,6 +619,8 @@ class DualWorker(Worker):
             else None
         )
         validate = self.dual_trace.path is not None
+        if large_logits is not None and isinstance(self.grpo_router, CoLLMRouter):
+            large_logits = self.grpo_router.mask_text_logits(large_logits)
         if validate and large_logits is not None and not torch.isfinite(large_logits).all():
             raise FloatingPointError("large catch-up logits contain NaN or Inf")
         if large_execute_state is not None:
@@ -618,7 +634,9 @@ class DualWorker(Worker):
             ):
                 global_row = self.model_runner.input_batch.req_id_to_index[req_id]
                 if self.pending_dual_steps[req_id][0].route == LARGE:
-                    selected_logits[global_row].copy_(large_logits[large_row])
+                    # Co-LLM shares only the text prefix with the large model.
+                    width = large_logits.shape[-1]
+                    selected_logits[global_row, :width].copy_(large_logits[large_row])
         self.model_runner.execute_model_state = execute_state._replace(
             logits=selected_logits
         )

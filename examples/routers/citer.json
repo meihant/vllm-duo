@@ -1,0 +1,20 @@
+{
+  "model": "./models/Qwen3-0.6B",
+  "additional_config": {
+    "dual_model": {
+      "enabled": true,
+      "large_model": "./models/Qwen3-32B",
+      "mode": "lazy",
+      "sync_forward_enabled": true,
+      "router_type": "citer",
+      "router_large_threshold": 0.95,
+      "queue_large": true,
+      "large_min_batch_size": 4,
+      "large_max_wait_steps": 4,
+      "trace_path": null,
+      "router_checkpoint": "./checkpoints/confidence_model.pth",
+      "large_kv_cache_bytes": 3221225472
+    }
+  },
+  "dtype": "bfloat16"
+}

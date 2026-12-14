@@ -6,16 +6,80 @@ same `python -m vllm_dual run --config router.json` and
 
 | Router | `router_type` | Decision | Configuration |
 | --- | --- | --- | --- |
+| Entropy | `entropy` | Full-vocabulary entropy in nats ≥ threshold | [Example](../examples/routers/entropy.json) |
+| R2R | `r2r` | Classifier sigmoid ≥ threshold | [Example](../examples/routers/r2r.json) |
+| CITER | `citer` | Confidence < threshold | [Example](../examples/routers/citer.json) |
+| Co-LLM | `collm` | Defer probability > threshold | [Example](../examples/routers/collm.json) |
 | [Comb-Jellies](https://github.com/meihant/comb_jellies_pub) | `comb_jellies` | Greedy model and span length, preserving the HF policy's usage state | [Example](../examples/routers/comb_jellies.json) |
 | [Canary: `native_three_margin`](https://github.com/meihant/Canary) | `canary_native_three_margin` | Per-token sigmoid margin score at or above `router_large_threshold` selects the large model | [Example](../examples/routers/canary_native_three_margin.json) |
 | GRPO switch policy | `grpo` (default) | Per-token large-model probability above `router_large_threshold` | [Example](../examples/routers/grpo.json) |
 
-The published checkpoints use Qwen3-0.6B and Qwen3-8B. A checkpoint must match
+Entropy, R2R, Comb-Jellies and Canary use Qwen3-0.6B and Qwen3-8B in
+these examples. CITER and Co-LLM use Qwen3-32B as the large model. A checkpoint must match
 the router architecture, feature layout, and model pair used to train it.
 External router sources provide the original policy and checkpoint loader;
 vLLM-Duo supplies inference features and manages model execution.
 
 Run one router's setup below, then use the commands in the main README.
+
+All examples use a single GPU and greedy decoding. Set `temperature` to 0
+on server requests. The example thresholds are starting values. Both local
+generation and serving use the same vLLM worker for the two model forwards.
+Use trusted source checkouts for adapters that import external Python code.
+
+## Entropy
+
+```bash
+cp examples/routers/entropy.json router.json
+```
+
+This policy computes Shannon entropy from the small model's raw logits in
+FP32 before sampling penalties. It needs no checkpoint. The threshold is
+nonnegative and can exceed 1. Increasing it reduces large-model calls.
+
+## R2R
+
+```bash
+mkdir -p checkpoints
+huggingface-cli download nics-efc/R2R_router_collections \
+  'Qwen3-0.6B+Qwen3-8B/default_router.pt' \
+  --revision a5bbf390c9811f68dcf71150175c3034b7a6ba97 --local-dir checkpoints
+cp 'checkpoints/Qwen3-0.6B+Qwen3-8B/default_router.pt' checkpoints/default_router.pt
+cp examples/routers/r2r.json router.json
+```
+
+The adapter implements the published [R2R classifier](https://github.com/thu-nics/R2R/blob/3ea01d0c47a74eb6fec1c736784f060193c75583/r2r/models/router.py)
+for this checkpoint. It uses the final hidden state, the resident small model's
+embedding of the raw greedy candidate and the top 100 sorted raw logits. The
+classifier runs in FP32. It requires no extra language model or router source.
+
+## CITER
+
+```bash
+huggingface-cli download Qwen/Qwen3-32B --local-dir models/Qwen3-32B
+huggingface-cli download nics-efc/CITER_Qwen3_0_6B_Qwen3_32B confidence_model.pth \
+  --revision e9575a67afaeae39d134bd4ae10ffa2b26e78da1 --local-dir checkpoints
+cp examples/routers/citer.json router.json
+```
+
+The confidence head consumes the final Qwen3-0.6B hidden state in BF16.
+Increasing the threshold sends **more** tokens to Qwen3-32B. Allow enough
+GPU memory for both models, KV caches and workspace. Both 32B examples
+allocate 3 GiB for the large model's KV cache.
+
+## Co-LLM
+
+```bash
+huggingface-cli download Qwen/Qwen3-32B --local-dir models/Qwen3-32B
+huggingface-cli download nics-efc/CoLLM_Qwen3_0_6B \
+  --revision 68800c978075da174098c45683dfe4fab936ee2c --local-dir models/CoLLM_Qwen3_0_6B
+cp examples/routers/collm.json router.json
+```
+
+Keep `model` pointed at the full trained Co-LLM small model. Its output head
+contains the learned defer row, so no separate router checkpoint is needed.
+The worker reads the sigmoid of the defer logit (ID 151669), verifies the
+shared vocabulary, and restricts both samplers to token IDs below 151669.
 
 ## Comb-Jellies
 
@@ -68,8 +132,18 @@ Settings under `additional_config.dual_model` include `router_type`,
 `router_checkpoint`, `router_source` (for external policies), and
 `router_large_threshold`. `queue_large: false` runs selected large-model work
 immediately; `true` batches pending work. `merge_route_readback: true` additionally
-merges route and token readback for GRPO and Canary when queueing is enabled.
+merges route and token readback for token policies when queueing is enabled.
+Comb-Jellies handles spans and requires separate readback.
 
 Top-level fields are vLLM engine arguments, such as `model`, `max_model_len`,
 `max_num_batched_tokens`, and `max_num_seqs`. Local inference and serving share
 the same defaults and configuration loader.
+
+
+## Legacy V4 and phase 2
+
+`python -m vllm_dual generate --variant v4 --models models --prompt "Hello"`
+keeps the original fused 0.2 probability-margin policy and scheduling grace round.
+It does not use Canary weights. The phase 2 benchmarks can still set
+`margin_delta` and `merge_margin_readback` explicitly. Use a separate
+configuration for margin routing and for the named routers above.

@@ -7,7 +7,6 @@ import math
 from dataclasses import asdict, dataclass
 from typing import Any
 
-
 DEFAULT_LARGE_THRESHOLD = 0.5
 
 
@@ -34,11 +33,20 @@ def add_grpo_threshold_args(parser: argparse.ArgumentParser) -> None:
         return large
 
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--router-large-threshold", type=probability, default=DEFAULT_LARGE_THRESHOLD,
-                       help="Use the large model when its GRPO probability exceeds this value in [0.1, 0.9] (default: 0.5).")
-    group.add_argument("--router-thresholds", type=small_large_pair, metavar="SMALL/LARGE",
-                       dest="router_large_threshold", default=argparse.SUPPRESS,
-                       help="Equivalent boundary as SMALL/LARGE, e.g. 0.4/0.6 for P(large) > 0.6.")
+    group.add_argument(
+        "--router-large-threshold",
+        type=probability,
+        default=DEFAULT_LARGE_THRESHOLD,
+        help="Use large above this GRPO probability (0.1–0.9, default 0.5).",
+    )
+    group.add_argument(
+        "--router-thresholds",
+        type=small_large_pair,
+        metavar="SMALL/LARGE",
+        dest="router_large_threshold",
+        default=argparse.SUPPRESS,
+        help="Equivalent SMALL/LARGE boundary, e.g. 0.4/0.6.",
+    )
 
 
 @dataclass(frozen=True)
@@ -65,7 +73,6 @@ class DualModelConfig:
     margin_delta: float | None = None
     force_margin_small: bool = False
     merge_margin_readback: bool = False
-
     margin_v4: bool = False
 
     def __post_init__(self) -> None:
@@ -76,40 +83,81 @@ class DualModelConfig:
                 raise ValueError("Margin V4 requires a fixed delta of 0.2")
             object.__setattr__(self, "margin_delta", 0.2)
             object.__setattr__(self, "merge_margin_readback", True)
-        if self.router_type not in {"grpo", "comb_jellies", "canary_native_three_margin"}:
+        external = {"comb_jellies", "canary_native_three_margin"}
+        if self.router_type not in external | {
+            "grpo",
+            "entropy",
+            "r2r",
+            "citer",
+            "collm",
+        }:
             raise ValueError(f"Unsupported router_type: {self.router_type}")
-        if self.router_type != "grpo" and not (self.router_checkpoint and self.router_source):
+        if self.router_type in external and not (
+            self.router_checkpoint and self.router_source
+        ):
             raise ValueError("This router requires router_checkpoint and router_source")
-        if self.router_type == "comb_jellies":
-            if self.router_large_threshold != 0.5 or self.merge_route_readback:
-                raise ValueError("Comb-Jellies uses greedy span decisions and does not support merged route readback")
-        if self.merge_route_readback and not (self.queue_large and self.router_checkpoint):
-            raise ValueError("GRPO V3 requires a router checkpoint and queued 8B execution")
+        if self.router_type in {"r2r", "citer"} and not self.router_checkpoint:
+            raise ValueError(f"{self.router_type} requires router_checkpoint")
+        if self.router_type in {"entropy", "collm"} and self.router_checkpoint:
+            raise ValueError(
+                f"{self.router_type} does not use a separate router_checkpoint"
+            )
+        if self.router_type == "comb_jellies" and (
+            self.router_large_threshold != 0.5 or self.merge_route_readback
+        ):
+            raise ValueError(
+                "Comb-Jellies uses greedy span decisions and does not support "
+                "merged route readback"
+            )
+        if self.merge_route_readback and not (
+            self.queue_large and self.has_token_router
+        ):
+            raise ValueError("Merged route readback requires queued token routing")
         if self.router_type == "grpo":
             validate_large_threshold(self.router_large_threshold)
+        elif self.router_type == "entropy":
+            if (
+                not math.isfinite(self.router_large_threshold)
+                or self.router_large_threshold < 0
+            ):
+                raise ValueError(
+                    "Entropy threshold must be finite and nonnegative (nats)"
+                )
         elif not 0 <= self.router_large_threshold <= 1:
             raise ValueError("router_large_threshold must be in [0, 1]")
         if self.large_prefix_cache and not self.queue_large:
             raise ValueError("Private prompt caching requires queued 8B execution")
-        if self.merge_margin_readback and (self.margin_delta is None or self.force_margin_small):
+        if self.merge_margin_readback and (
+            self.margin_delta is None or self.force_margin_small
+        ):
             raise ValueError("Merged readback requires real margin decisions")
         if self.force_margin_small and self.margin_delta is None:
             raise ValueError("force_margin_small requires a margin router")
         if self.margin_delta is not None and (
-            not 0 <= self.margin_delta <= 1 or self.router_checkpoint or
-            not self.queue_large or not self.enabled or not self.sync_forward_enabled or
-            self.mode != "lazy" or self.forced_routes is not None
+            not 0 <= self.margin_delta <= 1
+            or self.has_token_router
+            or not self.queue_large
+            or not self.enabled
+            or not self.sync_forward_enabled
+            or self.mode != "lazy"
+            or self.forced_routes is not None
         ):
-            raise ValueError("Margin routing requires queued lazy execution and delta in [0,1]")
-        if self.queue_large and not self.router_checkpoint and self.margin_delta is None:
-            raise ValueError("Queued large execution requires a router checkpoint or margin_delta")
-        if self.router_checkpoint and (
+            raise ValueError(
+                "Margin routing requires queued lazy mode and delta in [0,1]"
+            )
+        if self.queue_large and not self.routes_in_worker:
+            raise ValueError(
+                "Queued routing needs a token policy, checkpoint or margin_delta"
+            )
+        if self.has_token_router and (
             not self.enabled
             or not self.sync_forward_enabled
             or self.mode != "lazy"
             or self.forced_routes is not None
         ):
-            raise ValueError("Checkpoint routing requires enabled lazy dual forward without forced routes")
+            raise ValueError(
+                "Token routing requires lazy dual forward without forced routes"
+            )
         if self.mode not in {"disabled", "sync", "lazy"}:
             raise ValueError(f"unsupported dual-model mode: {self.mode}")
         if not 0.0 <= self.p_large <= 1.0:
@@ -126,6 +174,15 @@ class DualModelConfig:
             raise ValueError("forced routes must contain only 0 (small) or 1 (large)")
 
     @property
+    def has_token_router(self) -> bool:
+        # GRPO without a checkpoint is the legacy deterministic test path.
+        return self.router_type != "grpo" or bool(self.router_checkpoint)
+
+    @property
+    def routes_in_worker(self) -> bool:
+        return self.has_token_router or self.margin_delta is not None
+
+    @property
     def grpo_variant(self) -> str:
         if self.margin_v4:
             return "v4"
@@ -134,7 +191,7 @@ class DualModelConfig:
         return "v2" if self.queue_large else "v1"
 
     @classmethod
-    def from_additional_config(cls, additional_config: Any) -> "DualModelConfig":
+    def from_additional_config(cls, additional_config: Any) -> DualModelConfig:
         if not isinstance(additional_config, dict):
             return cls()
         value = additional_config.get("dual_model", {})

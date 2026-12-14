@@ -211,10 +211,10 @@ class DualScheduler(Scheduler):
             request = self.requests[req_id]
             history_len = len(request.all_token_ids)
             output_index = request.num_output_tokens
-            # GRPO decides on this step's small hidden state in the worker.
+            # Online routing uses this step's small-model outputs in the worker.
             # Reserve pages up to the public history; reservation does not
             # imply that the large runner has populated those pages.
-            learned = bool(self.dual_model_config.router_checkpoint) or self.dual_model_config.margin_delta is not None
+            learned = self.dual_model_config.routes_in_worker
             route = None if learned else self.dual_router.route(req_id, output_index)
             large_before = self.large_num_computed_tokens.get(req_id, 0)
             large_delta = (
@@ -322,8 +322,7 @@ class DualScheduler(Scheduler):
         if (
             self.dual_model_config.mode != "lazy"
             or not self.dual_model_config.sync_forward_enabled
-            or self.dual_model_config.router_checkpoint
-            or self.dual_model_config.margin_delta is not None
+            or self.dual_model_config.routes_in_worker
             or self.dual_model_config.large_min_batch_size == 1
         ):
             return super().schedule()

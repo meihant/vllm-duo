@@ -1,0 +1,19 @@
+{
+  "model": "./models/CoLLM_Qwen3_0_6B",
+  "additional_config": {
+    "dual_model": {
+      "enabled": true,
+      "large_model": "./models/Qwen3-32B",
+      "mode": "lazy",
+      "sync_forward_enabled": true,
+      "router_type": "collm",
+      "router_large_threshold": 0.15,
+      "queue_large": true,
+      "large_min_batch_size": 4,
+      "large_max_wait_steps": 4,
+      "trace_path": null,
+      "large_kv_cache_bytes": 3221225472
+    }
+  },
+  "dtype": "bfloat16"
+}

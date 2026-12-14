@@ -52,8 +52,11 @@ def test_margin_v4_requires_queued_lazy_routing():
     cfg = DualModelConfig(margin_v4=True, enabled=True, sync_forward_enabled=True,
                           mode="lazy", queue_large=True)
     assert cfg.grpo_variant == "v4"
+    assert cfg.margin_delta == 0.2
+    assert cfg.merge_margin_readback and cfg.routes_in_worker
+    assert not cfg.has_token_router
     assert DualModelConfig.from_additional_config({"dual_model": cfg.to_dict()}) == cfg
-    for override in ({"queue_large": False}, {"router_checkpoint": "policy.pt"},
+    for override in ({"margin_delta": 0.3}, {"queue_large": False}, {"router_checkpoint": "policy.pt"},
                      {"mode": "sync"}, {"forced_routes": [0]}):
         with pytest.raises(ValueError):
             DualModelConfig(**{**cfg.to_dict(), **override})
