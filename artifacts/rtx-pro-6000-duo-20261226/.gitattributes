@@ -1,0 +1,6 @@
+# Preserve the runner's original CSV line endings and unified diff context lines.
+*.csv -text whitespace=cr-at-eol
+duo.patch -text -whitespace
+*.json -text
+*.ids -text
+runs.tar.xz binary

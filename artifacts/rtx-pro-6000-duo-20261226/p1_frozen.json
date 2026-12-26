@@ -1,0 +1,50 @@
+{
+  "on": [
+    "A",
+    "B",
+    "C",
+    "D"
+  ],
+  "H": "D",
+  "issues": {
+    "F": "只读预计算上限，未替换下一轮输入，不作为可合入优化"
+  },
+  "variants": {
+    "E": {
+      "exp_small_packed_history": true,
+      "exp_skip_prompt": true,
+      "exp_policy": "/root/autodl-tmp/duo_20261226_1049/cost.json"
+    },
+    "F": {
+      "exp_small_packed_history": true,
+      "exp_skip_prompt": true,
+      "exp_overlap": true
+    },
+    "G": {
+      "exp_small_packed_history": true,
+      "exp_skip_prompt": true,
+      "exp_shared": true
+    }
+  },
+  "eligible": [
+    "E"
+  ],
+  "screen": {
+    "E": {
+      "wins": 0,
+      "complete": true
+    },
+    "F": {
+      "wins": 0,
+      "complete": true
+    },
+    "G": {
+      "wins": 0,
+      "complete": true
+    }
+  },
+  "original_drift": false,
+  "rule": "D if valid else fastest valid fixed-512. E always after correctness, G if >=1 win, F upper bound only.",
+  "policy": "CUDA event medians, missing buckets static",
+  "cost_hash": "7a6c6bb62a9ff001259736610c959096a0d144d5a862326f69b95c54448f5d42"
+}

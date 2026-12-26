@@ -1,0 +1,15 @@
+{
+  "state": "finished",
+  "run_id": "duo_20261226_1049",
+  "pid": 3733,
+  "gpu": "GPU-4640d73b-5520-566c-2a1c-3a4305065ee0",
+  "heartbeat": "2026-12-27 00:28:07 CST",
+  "current": null,
+  "completed": 167,
+  "pending_estimate": 0,
+  "eta_hours_estimate": 0,
+  "estimate_basis": "256题自然轮中位数，独立进程建模和预热另计，后续筛选可能改变总轮数",
+  "failed": 0,
+  "recent_failures": [],
+  "detail": null
+}

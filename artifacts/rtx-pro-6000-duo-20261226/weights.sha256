@@ -1,0 +1,7 @@
+f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b  ../models/Qwen3-0.6B/model.safetensors
+31d6a825ae35f11fb85b195b4c42c146c051e446433125a215336abdf95cbf5f  ../models/Qwen3-8B/model-00001-of-00005.safetensors
+5991236cea6fe21f3d43cab0f0e84448734fbbe0789816202989f2ddc9d18282  ../models/Qwen3-8B/model-00002-of-00005.safetensors
+c5185c4794be2d8a9784d5753c9922db38df478ce11f9ed0b415b7304d896836  ../models/Qwen3-8B/model-00003-of-00005.safetensors
+b5ee7de71fbf17db3d5704e0c8f2bc7d005ca9e1d7ca2aeb19827b0cfcaa917a  ../models/Qwen3-8B/model-00004-of-00005.safetensors
+20c2d6366ab85c90786ccdd829cd2b9e7d30ef3b2ebbb998280e7e4014b542ff  ../models/Qwen3-8B/model-00005-of-00005.safetensors
+919ec67e7b69f34d6b358b1b2cd0ce8e887892dffa73ea4631f0141ead5844cb  ../canary-src/checkpoints/native_three_margin.pt

@@ -1,0 +1,359 @@
+diff --git a/vllm/v1/worker/gpu_input_batch.py b/vllm/v1/worker/gpu_input_batch.py
+index 0627477..21f85bc 100644
+--- a/vllm/v1/worker/gpu_input_batch.py
++++ b/vllm/v1/worker/gpu_input_batch.py
+@@ -96,6 +96,9 @@ class InputBatch:
+         self.max_num_reqs = max_num_reqs
+         self.max_model_len = max_model_len
+         self.reuse_token_ids = False
++        self.exp_skip = False
++        self.shared = None
++        self.prompt_guard = None
+         self.max_num_batched_tokens = max_num_batched_tokens
+         self.device = device
+         self.pin_memory = pin_memory
+@@ -326,16 +329,21 @@ class InputBatch:
+         end_idx = start_idx + len(request.output_token_ids)
+         # Private full-attention requests are append-only until eviction.
+         # Their public row can disappear while waiting in the large queue.
+-        if self.reuse_token_ids and request.prompt_token_ids is not None and request.prompt_embeds is None:
++        if self.shared is not None and request.prompt_token_ids is not None and request.prompt_embeds is None:
++            self.token_ids_cpu[req_index, :end_idx] = self.shared.view(request)
++            self.is_token_ids[req_index, :end_idx] = True
++        elif self.reuse_token_ids and request.prompt_token_ids is not None and request.prompt_embeds is None:
+             cached = getattr(request, "_packed_prefix", None)
+-            if cached is None or cached[1] > end_idx:
++            if (cached is None or cached[1] > end_idx or
++                cached[2] is not request.prompt_token_ids or cached[3] is not request.output_token_ids
++                or cached[4] != start_idx):
+                 dense = np.empty(self.max_model_len, dtype=np.int32)
+                 dense[:start_idx] = request.prompt_token_ids
+                 copied = start_idx
+             else:
+-                dense, copied = cached
++                dense, copied = cached[:2]
+             dense[copied:end_idx] = request.output_token_ids[copied - start_idx:]
+-            request._packed_prefix = (dense, end_idx)
++            request._packed_prefix = (dense, end_idx, request.prompt_token_ids, request.output_token_ids, start_idx)
+             self.token_ids_cpu[req_index, :end_idx] = dense[:end_idx]
+             self.is_token_ids[req_index, :end_idx] = True
+         else:
+@@ -762,9 +770,23 @@ class InputBatch:
+         batch_update = self.batch_update_builder.get_and_reset(self.num_reqs)
+         for logit_proc in self.logitsprocs.all:
+             logit_proc.update_state(batch_update)
+-        if batch_update:
++        if batch_update or (self.exp_skip and not self.no_penalties and
++                (self.sampling_metadata.prompt_token_ids is None) != (self.prompt_reason() == "skip")):
+             self.sampling_metadata = self._make_sampling_metadata()
+ 
++    def prompt_reason(self):
++        if not self.exp_skip:
++            return "off"
++        if self.is_spec_decode or self.is_pooling_model or self.logits_processing_needs_token_ids[:self.num_reqs].any() or self.logitsprocs_need_output_token_ids:
++            return "processor"
++        if not self.all_greedy or self.frequency_penalties_reqs or self.presence_penalties_reqs:
++            return "other_penalty_or_sampling"
++        if not self.num_reqs or len(self.repetition_penalties_reqs) != self.num_reqs:
++            return "mixed_or_none"
++        if self.prompt_guard is None or not self.prompt_guard():
++            return "hook"
++        return "skip"
++
+     def _make_sampling_metadata(self) -> SamplingMetadata:
+         num_reqs = self.num_reqs
+         if not self.all_greedy:
+@@ -798,6 +820,8 @@ class InputBatch:
+             not self.no_penalties
+             or self.logits_processing_needs_token_ids[:num_reqs].any()
+         )
++        if needs_prompt_token_ids and self.exp_skip and self.prompt_reason() == "skip":
++            needs_prompt_token_ids = False
+         # The prompt tokens are used only for applying penalties or
+         # step pooling during the sampling/pooling process.
+         # Hence copy these tensors only when there are requests which
+diff --git a/vllm/v1/worker/gpu_model_runner.py b/vllm/v1/worker/gpu_model_runner.py
+index aa1d23c..413f391 100644
+--- a/vllm/v1/worker/gpu_model_runner.py
++++ b/vllm/v1/worker/gpu_model_runner.py
+@@ -859,6 +859,8 @@ class GPUModelRunner(
+             num_computed_tokens = req_data.num_computed_tokens[i]
+             new_block_ids = req_data.new_block_ids[i]
+             resumed_from_preemption = req_id in req_data.resumed_req_ids
++            if resumed_from_preemption:
++                req_state._packed_prefix = None
+             num_output_tokens = req_data.num_output_tokens[i]
+             req_index = self.input_batch.req_id_to_index.get(req_id)
+ 
+@@ -907,6 +909,7 @@ class GPUModelRunner(
+             elif num_output_tokens < len(req_state.output_token_ids):
+                 # Some output tokens were discarded due to a sync-KV-load
+                 # failure. Align the cached state.
++                req_state._packed_prefix = None
+                 del req_state.output_token_ids[num_output_tokens:]
+                 if req_index is not None:
+                     end_idx = (
+diff --git a/vllm_dual/config.py b/vllm_dual/config.py
+index e575096..c25a3be 100644
+--- a/vllm_dual/config.py
++++ b/vllm_dual/config.py
+@@ -96,6 +96,12 @@ class DualModelConfig:
+     compact_steps: bool | None = field(default=None, kw_only=True)
+     overlap_sampling: bool | None = field(default=None, kw_only=True)
+ 
++    exp_small_packed_history: bool = field(default=False, kw_only=True)
++    exp_skip_prompt: bool = field(default=False, kw_only=True)
++    exp_shared: bool = field(default=False, kw_only=True)
++    exp_overlap: bool = field(default=False, kw_only=True)
++    exp_policy: str = field(default="", kw_only=True)
++
+     def __post_init__(self) -> None:
+         if type(self.auto_split_kv_cache) is not bool:
+             raise ValueError("auto_split_kv_cache must be a boolean")
+@@ -107,6 +113,11 @@ class DualModelConfig:
+         if self.merge_route_readback is None:
+             object.__setattr__(self, "merge_route_readback", queued_canary)
+         active = queued_canary and self.merge_route_readback
++        for key in ("exp_small_packed_history","exp_skip_prompt","exp_shared","exp_overlap"):
++            if type(getattr(self,key)) is not bool or (getattr(self,key) and not active):
++                raise ValueError(key)
++        if self.exp_policy and not active:
++            raise ValueError("requires queued Canary")
+         for name in _CANARY_OPTIONS:
+             value = getattr(self, name)
+             if value is None:
+@@ -248,7 +259,7 @@ class DualModelConfig:
+         return cls(**value)
+ 
+     def to_dict(self) -> dict[str, Any]:
+-        values = asdict(self)
++        values = {k:v for k,v in asdict(self).items() if v or not k.startswith("exp_")}
+         if self.auto_split_kv_cache:
+             del values["small_kv_cache_bytes"], values["large_kv_cache_bytes"]
+         else:
+diff --git a/vllm_dual/incremental_penalty.py b/vllm_dual/incremental_penalty.py
+index 2dac4c9..f815f21 100644
+--- a/vllm_dual/incremental_penalty.py
++++ b/vllm_dual/incremental_penalty.py
+@@ -55,6 +55,12 @@ class IncrementalPenalty:
+             )
+ 
+         runner.sampler.apply_penalties = apply
++        if not self.include_prompt and getattr(runner.input_batch, "exp_skip", False):
++            from vllm.v1.sample.sampler import Sampler
++            runner.input_batch.prompt_guard = lambda: (
++                type(runner.sampler) is Sampler and runner.sampler.apply_penalties is apply
++                and not self.include_prompt and not runner.use_async_scheduling
++                and runner.speculative_config is None)
+ 
+     def apply(self, logits, ids, penalties):
+         n, vocab = logits.shape
+diff --git a/vllm_dual/scheduler.py b/vllm_dual/scheduler.py
+index 42a7041..7158a59 100644
+--- a/vllm_dual/scheduler.py
++++ b/vllm_dual/scheduler.py
+@@ -34,6 +34,10 @@ class DualScheduler(Scheduler):
+         self.large_num_computed_tokens: dict[str, int] = {}
+         # (request, public output index) -> (private input positions, small round).
+         self.pending_large: dict[tuple[str, int], tuple[int, int]] = {}
++        self.dynamic = None
++        if self.dual_model_config.exp_policy:
++            from vllm_dual.trials import Policy
++            self.dynamic = Policy(self.dual_model_config.exp_policy)
+         self.graced_head = None
+         self.small_round = 0
+         self._private_pages: dict[str, tuple[list[int], ...]] = {}
+@@ -147,9 +151,12 @@ class DualScheduler(Scheduler):
+                 )
+                 cfg = self.dual_model_config
+                 threshold = cfg.queued_flush_positions or 2 * self.max_num_running_reqs
+-                if self.draining_large or positions >= threshold or no_small:
++                if getattr(self, "dynamic", None) is not None:
++                    if self.dynamic.flush(self, positions, self.small_round-oldest, no_small):
++                        return self._schedule_large_flush()
++                elif self.draining_large or positions >= threshold or no_small:
+                     return self._schedule_large_flush()
+-                if cfg.queued_wait_rounds is not None:
++                elif cfg.queued_wait_rounds is not None:
+                     if self.small_round - oldest >= cfg.queued_wait_rounds:
+                         return self._schedule_large_flush()
+                 elif self.small_round > oldest:
+@@ -373,6 +380,8 @@ class DualScheduler(Scheduler):
+                         self.large_kv_cache_manager.cache_blocks(req, req.num_prompt_tokens)
+             elif scheduler_output.total_num_scheduled_tokens:
+                 self.small_round += 1
++                if getattr(self, "dynamic", None) is not None:
++                    self.dynamic.observe(model_runner_output.dual_deferred)
+                 for key, delta in model_runner_output.dual_deferred:
+                     if key in self.pending_large:
+                         raise RuntimeError(f"Output position was queued twice: {key}")
+diff --git a/vllm_dual/trials.py b/vllm_dual/trials.py
+new file mode 100644
+index 0000000..ba5f7c6
+--- /dev/null
++++ b/vllm_dual/trials.py
+@@ -0,0 +1,88 @@
++"""Isolated synchronous Canary experiments."""
++import json
++from collections import Counter
++import numpy as np
++
++
++class Shared:
++    def __init__(self, size):
++        self.size = size
++        self.slots = {}
++        self.free = []
++        self.generation = 0
++
++    def release(self, rid):
++        if rid in self.slots:
++            self.free.append(self.slots.pop(rid)[0])
++
++    def view(self, r):
++        n = len(r.prompt_token_ids) + len(r.output_token_ids)
++        if r.req_id not in self.slots:
++            self.generation += 1
++            a = self.free.pop() if self.free else np.empty(self.size, np.int32)
++            a[:n] = r.prompt_token_ids + r.output_token_ids
++            self.slots[r.req_id] = [a, self.generation, n]
++        a, gen, length = self.slots[r.req_id]
++        if n != length:
++            raise RuntimeError("shared prefix length mismatch")
++        r.shared_generation = gen
++        view = a[:n].view()
++        view.flags.writeable = False
++        return view
++
++    def commit(self, r, token):
++        slot = self.slots[r.req_id]
++        assert r.shared_generation == slot[1]
++        assert slot[2] + 1 == len(r.prompt_token_ids) + len(r.output_token_ids)
++        slot[0][slot[2]] = token
++        slot[2] += 1
++
++
++def candidates(w, pending):
++    blocked = {k for k, _ in pending}
++    runner = w.model_runner
++    return tuple((rid, id(r), len(r.output_token_ids), r.num_computed_tokens,
++                  tuple(map(tuple, r.block_ids)), i)
++                 for i, rid in enumerate(runner.input_batch.req_ids)
++                 if rid not in blocked and (r := runner.requests.get(rid)) is not None)
++
++
++def bucket(side, rows, positions, context):
++    return f"{side}/{max(1,int(rows)).bit_length()}/{int(positions).bit_length() if side=='L' else 0}/{min(4,int(context)//1024)}"
++
++
++class Policy:
++    def __init__(self, filename):
++        with open(filename) as f:
++            self.cost = json.load(f)
++        self.counts = Counter()
++        self.rows = self.positions = 0.
++
++    def observe(self, queued):
++        self.rows = .8 * self.rows + .2 * len(queued)
++        self.positions = .8 * self.positions + .2 * sum(p for _, p in queued)
++
++    def flush(self, s, pos, age, no_small):
++        cfg = s.dual_model_config
++        n, q = len(s.running), len(s.pending_large)
++        m = n-q
++        if s.draining_large or no_small or m<=0 or pos >= s.max_num_scheduled_tokens:
++            reason, fire = "drain", True
++        elif age >= min(4, cfg.queued_wait_rounds+1):
++            reason, fire = "hard_wait", True
++        elif not self.cost:
++            reason, fire = "occupancy", (q*4>=n or age>=cfg.queued_wait_rounds or pos>=cfg.queued_flush_positions)
++        else:
++            ctx = sum(r.num_tokens for r in s.running)/n
++            dr,dp = max(1,round(self.rows)),max(1,round(self.positions))
++            def lookup(side,b,p=0):
++                return self.cost[bucket(side,b,p,ctx)]
++            try:
++                saving = lookup("L",q,pos)+lookup("L",dr,dp)-lookup("L",q+dr,pos+dp)
++                lost = max(0,lookup("S",m) - lookup("S",n)*m/n)
++                fire = saving <= lost or pos+dp>s.max_num_scheduled_tokens
++                reason = "cost"
++            except KeyError:
++                reason, fire = "static_unknown", (pos>=cfg.queued_flush_positions or age>=cfg.queued_wait_rounds)
++        self.counts[reason+("_flush" if fire else "_wait")] += 1
++        return fire
+diff --git a/vllm_dual/worker.py b/vllm_dual/worker.py
+index 8bc79ea..4106711 100644
+--- a/vllm_dual/worker.py
++++ b/vllm_dual/worker.py
+@@ -202,6 +202,21 @@ class DualWorker(Worker):
+         self.large_model_runner.initialize_kv_cache(large_kv_config)
+         if self.dual_model_config.reuse_packed_history:
+             self.large_model_runner.input_batch.reuse_token_ids = True
++            if self.dual_model_config.exp_small_packed_history:
++                self.model_runner.input_batch.reuse_token_ids = True
++        cfg = self.dual_model_config
++        self.shared = None
++        if cfg.exp_shared:
++            from vllm_dual.trials import Shared
++            self.shared = Shared(self.model_runner.input_batch.max_model_len)
++        for runner in (self.model_runner, self.large_model_runner):
++            b = runner.input_batch
++            b.exp_skip = cfg.exp_skip_prompt
++            b.shared = self.shared
++            logger.info("DUO_TRIAL small=%s packed=%s skip=%s shared=%s",
++                        runner is self.model_runner, b.reuse_token_ids, b.exp_skip, b.shared is not None)
++        self.prepared = None
++        self.overlap_stats = [0,0,0]
+         logger.info(
+             "DUAL_KV split_pools=true small_blocks=%d large_blocks=%d "
+             "small_bytes=%d large_bytes=%d",
+@@ -230,6 +245,18 @@ class DualWorker(Worker):
+     @torch.inference_mode()
+     def execute_model(self, scheduler_output):
+         flush = getattr(scheduler_output, "dual_flush", None)
++        if self.shared is not None:
++            for key in (scheduler_output.finished_req_ids or ()):
++                self.shared.release(key)
++            for key in (scheduler_output.preempted_req_ids or ()):
++                self.shared.release(key)
++        if not flush and self.prepared is not None:
++            from vllm_dual.trials import candidates
++            current = candidates(self, ())
++            order = tuple(scheduler_output.num_scheduled_tokens)
++            self.overlap_stats[1] += 1
++            self.overlap_stats[0] += int(self.prepared == current and tuple(x[0] for x in current) == order)
++            self.prepared = None
+         if flush:
+             return self._flush_large(scheduler_output, flush)
+         if self.dual_model_config.queue_large and scheduler_output.preempted_req_ids:
+@@ -550,6 +577,8 @@ class DualWorker(Worker):
+                 continue  # Native discard, e.g. incomplete prefill.
+             token = output.sampled_token_ids[row][0]
+             self._append_runner_token(self.large_model_runner, rid, token)
++            if self.shared is not None:
++                self.shared.commit(self.model_runner.requests[rid], token)
+             state = self.dual_request_states[rid]
+             state.commit_forwards(plan)
+             if validate:
+@@ -583,6 +612,12 @@ class DualWorker(Worker):
+                 raise FloatingPointError("Non-finite large logits in queued execution")
+             top = logits.argmax(-1).tolist()
+         # Sampling on the private runner appends its own token exactly once.
++        if self.dual_model_config.exp_overlap:
++            from vllm_dual.trials import candidates
++            from time import perf_counter_ns
++            tick = perf_counter_ns()
++            self.prepared = candidates(self, self.pending_large)
++            self.overlap_stats[2] += perf_counter_ns() - tick
+         output = runner.sample_tokens(None)
+         for rid, index in keys:
+             row = output.req_id_to_index[rid]
+@@ -591,6 +626,8 @@ class DualWorker(Worker):
+             state = self.dual_request_states[rid]
+             assert state.output_index == index and state.small_num_computed_tokens == plan.history_len_before
+             self._append_runner_token(self.model_runner, rid, token)
++            if self.shared is not None:
++                self.shared.commit(self.model_runner.requests[rid], token)
+             state.large_num_computed_tokens = plan.history_len_before
+             if validate:
+                 assert token == top[row]

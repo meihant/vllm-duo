@@ -1,0 +1,152 @@
+[
+  {
+    "id": 11956,
+    "group": "P",
+    "tail": " Earlier, I mistakenly took A_c as 0.000645 m² instead of 0.002026 m². That explains the discrepancy! I had a factor of 10 error in the area. This was the critical mistake!\n\nSo correcting that:\n\nm_dot = 0.835 * 8 * 0.002026 ≈ 0.01353 kg/s.\n\nThen, denominator is m_dot * c_p = 0.01353 * 1005 ≈ 0.01353 * 1000 = 13.53 + 0.01353 * 5 = 0.06765 → total ≈ 13.59765 W/K.\n\nNumerator is 14.72 W.\n\nSo ΔT_bulk ="
+  },
+  {
+    "id": 11714,
+    "group": "P",
+    "tail": "t, perhaps I need to use another approach. \n\nWait, maybe the question assumes that the student uses the viscosity of SAE 20 oil at 140°F as 0.0001 lb·s/in²? Let me test this. If μ = 0.0001 lb·s/in², then f = 1579.14 * 0.0001 ≈ 0.1579, which is way too large. Not matching any options.\n\nAlternatively, maybe the question uses SI units? Let me try converting everything to metric.\n\nLet me attempt this."
+  },
+  {
+    "id": 10087,
+    "group": "P",
+    "tail": "ch might not be applicable here. Because in the standard apparent depth formula, the object is in medium 1, and the observer is in medium 2. In our case, the observer is in medium 1 (air), and the light passes through medium 2 (glass). So the formula might be different. \n\nLet me derive it properly. Suppose the object is in medium 1 (air, n1=1), and the observer is in medium 1, but the light passes"
+  },
+  {
+    "id": 12180,
+    "group": "P",
+    "tail": "ut according to this, P_B + P_P = 1.4765 * P_total, implying that P_total = 1.4765 * P_total, which is impossible unless P_total = 0. So this suggests that option I is invalid. \n\nWait, but why? Did I make a mistake in derivation?\n\nLet me redo:\n\nFrom y_B = (x_B * P_B)/P_total = 0.05  \n=> 0.13 * P_B = 0.05 * P_total  \n=> P_B = (0.05 / 0.13) * P_total ≈ 0.3846 * P_total\n\nSimilarly, y_P = (x_P * P_P)/"
+  },
+  {
+    "id": 9649,
+    "group": "P",
+    "tail": "d Travel Time**: After hitting the ground, the sound of the splash travels upward through the air at a known speed $ v_{\\text{sound}} = 331 \\, \\mathrm{m/s} $. The time it takes for the sound to return is:\n   $$\n   t_2 = \\frac{h}{v_{\\text{sound}}}\n   $$\n\n3. **Total Time Heard**: The total time from releasing the balloon to hearing the splash is the sum of the two times:\n   $$\n   t_1 + t_2 = T = 4.0"
+  },
+  {
+    "id": 10623,
+    "group": "P",
+    "tail": "figurations where the number of true variables is even.\n\nWhile we can express the case where **two** variables are true (e.g., $ p_1 \\land p_2 $), we **must** also include the case where **zero** or **four** are true. Both of these require **negation** to specify that other variables are false (e.g., $ \\lnot p_1 \\land \\lnot p_2 \\land \\lnot p_3 \\land \\lnot p_4 $).\n\nFurthermore, the parity (odd/even"
+  },
+  {
+    "id": 3780,
+    "group": "A",
+    "tail": "ressure. So this suggests that the formula is incorrect. \n\nBut in the second scenario, when I switched T1 and T2, it worked. So perhaps the correct formula is:\n\nln(P2 / P1) = ΔHvap / R (1/T1 - 1/T2)\n\nWait, let me check. If I use this formula, then for the water example with T1 = 373 K, T2 = 383 K, it works:\n\nln(P2/P1) = 40700 / 8.314 * (1/373 - 1/383) ≈ 4900 * 0.000070 ≈ 0.343\n\nSo P2/P1 = e^{0.343"
+  },
+  {
+    "id": 3934,
+    "group": "A",
+    "tail": "\\, \\text{g}}{1.5 \\, \\text{g/cm}^3} \\approx 2.878 \\times 10^{-22} \\, \\text{cm}^3\n   $$\n\n4. **Final Result**:\n   Rounded to two significant figures, the volume is approximately:\n   $$\n   2.9 \\times 10^{-22} \\, \\text{cm}^3\n   $$\n\n---\n\n### Conclusion:\n\nThe volume occupied by one molecule of glucose-1-phosphate is best represented by option **A**:  \n$$\n\\boxed{2.9 \\times 10^{-22}}\n$$\n\nThe answer is (X)."
+  },
+  {
+    "id": 11956,
+    "group": "A",
+    "tail": "otal Heat Added Over 2 Meters\n\n$$\nQ_{total} = q' \\cdot 2 = 99.27 \\cdot 2 = 198.54\\,\\text{W}\n$$\n\n---\n\n### Step 6: Mass Flow Rate and Specific Heat Capacity\n\n$$\nA = \\pi \\left(\\frac{d}{2}\\right)^2 = \\pi \\cdot (0.0254)^2 \\approx 0.00202\\,\\text{m}^2\n$$\n\n$$\n\\dot{m} = \\rho \\cdot A \\cdot v = 0.835 \\cdot 0.00202 \\cdot 8 \\approx 0.0135\\,\\text{kg/s}\n$$\n\n$$\nc_p = 1005\\,\\text{J}/(\\text{kg}\\cdot\\text{K})\n$$\n\n$$"
+  },
+  {
+    "id": 11714,
+    "group": "A",
+    "tail": "Pa.\n\nNow, using the formula f = (2 * μ * N * r) / (π * p):\n\nHere, N is in rev/sec, which is 8.333 rev/sec.\n\nSo:\n\nf = (2 * 0.383 * 8.333 * 0.02) / (π * 183,000)\n\nCalculate numerator: 2 * 0.383 * 8.333 * 0.02 ≈ 2 * 0.383 * 0.16666 ≈ 2 * 0.0638 ≈ 0.1276\n\nDenominator: π * 183,000 ≈ 575,000\n\nThus, f ≈ 0.1276 / 575,000 ≈ 2.22e-7, which is even smaller. Again, conflicting results. \n\nThis suggests that my"
+  },
+  {
+    "id": 9845,
+    "group": "A",
+    "tail": "0 × 6.022 × 10^23 ≈ 1.943 × 6.022 × 10^33 ≈ 11.7 × 10^33 ≈ 1.17 × 10^34 molecules.\n\nNumber of protons N_p = 2 × 1.17 × 10^34 ≈ 2.34 × 10^34.\n\nλ = ln(2)/T_1/2 = 0.693 / 10^33 yr⁻¹.\n\nActivity A = λN_p = 0.693 × 2.34 × 10^(-33 + 34) = 1.62 × 10^1 = 16.2 decays/year.\n\nStill 16.2. This is perplexing. The answer choices don't include this. Maybe the question is asking for something else, like the number"
+  },
+  {
+    "id": 10087,
+    "group": "A",
+    "tail": "gular magnification is approximately 1 + Δx / L. \n\nBut the question asks for the percentage of angular magnification. If Δx is 2.5 mm, and L is 33 cm = 0.33 m, then Δx / L = 0.0025 / 0.33 ≈ 0.0076, or 0.76%. \n\nThis matches option A (0.7%), which is closest. \n\nBut why did I assume Δx = 2.5 mm? Because earlier calculations gave Δx = t * (n2 - n1)/n1 = 0.005 * (1.5 - 1)/1 = 0.0025 m = 2.5 mm. Yes. \n\n"
+  },
+  {
+    "id": 3780,
+    "group": "B",
+    "tail": "ressure. So this suggests that the formula is incorrect. \n\nBut in the second scenario, when I switched T1 and T2, it worked. So perhaps the correct formula is:\n\nln(P2 / P1) = ΔHvap / R (1/T1 - 1/T2)\n\nWait, let me check. If I use this formula, then for the water example with T1 = 373 K, T2 = 383 K, it works:\n\nln(P2/P1) = 40700 / 8.314 * (1/373 - 1/383) ≈ 4900 * 0.000070 ≈ 0.343\n\nSo P2/P1 = e^{0.343"
+  },
+  {
+    "id": 3934,
+    "group": "B",
+    "tail": "\\, \\text{g}}{1.5 \\, \\text{g/cm}^3} \\approx 2.878 \\times 10^{-22} \\, \\text{cm}^3\n   $$\n\n4. **Final Result**:\n   Rounded to two significant figures, the volume is approximately:\n   $$\n   2.9 \\times 10^{-22} \\, \\text{cm}^3\n   $$\n\n---\n\n### Conclusion:\n\nThe volume occupied by one molecule of glucose-1-phosphate is best represented by option **A**:  \n$$\n\\boxed{2.9 \\times 10^{-22}}\n$$\n\nThe answer is (X)."
+  },
+  {
+    "id": 11956,
+    "group": "B",
+    "tail": "otal Heat Added Over 2 Meters\n\n$$\nQ_{total} = q' \\cdot 2 = 99.27 \\cdot 2 = 198.54\\,\\text{W}\n$$\n\n---\n\n### Step 6: Mass Flow Rate and Specific Heat Capacity\n\n$$\nA = \\pi \\left(\\frac{d}{2}\\right)^2 = \\pi \\cdot (0.0254)^2 \\approx 0.00202\\,\\text{m}^2\n$$\n\n$$\n\\dot{m} = \\rho \\cdot A \\cdot v = 0.835 \\cdot 0.00202 \\cdot 8 \\approx 0.0135\\,\\text{kg/s}\n$$\n\n$$\nc_p = 1005\\,\\text{J}/(\\text{kg}\\cdot\\text{K})\n$$\n\n$$"
+  },
+  {
+    "id": 11714,
+    "group": "B",
+    "tail": "Pa.\n\nNow, using the formula f = (2 * μ * N * r) / (π * p):\n\nHere, N is in rev/sec, which is 8.333 rev/sec.\n\nSo:\n\nf = (2 * 0.383 * 8.333 * 0.02) / (π * 183,000)\n\nCalculate numerator: 2 * 0.383 * 8.333 * 0.02 ≈ 2 * 0.383 * 0.16666 ≈ 2 * 0.0638 ≈ 0.1276\n\nDenominator: π * 183,000 ≈ 575,000\n\nThus, f ≈ 0.1276 / 575,000 ≈ 2.22e-7, which is even smaller. Again, conflicting results. \n\nThis suggests that my"
+  },
+  {
+    "id": 9845,
+    "group": "B",
+    "tail": "0 × 6.022 × 10^23 ≈ 1.943 × 6.022 × 10^33 ≈ 11.7 × 10^33 ≈ 1.17 × 10^34 molecules.\n\nNumber of protons N_p = 2 × 1.17 × 10^34 ≈ 2.34 × 10^34.\n\nλ = ln(2)/T_1/2 = 0.693 / 10^33 yr⁻¹.\n\nActivity A = λN_p = 0.693 × 2.34 × 10^(-33 + 34) = 1.62 × 10^1 = 16.2 decays/year.\n\nStill 16.2. This is perplexing. The answer choices don't include this. Maybe the question is asking for something else, like the number"
+  },
+  {
+    "id": 10087,
+    "group": "B",
+    "tail": "gular magnification is approximately 1 + Δx / L. \n\nBut the question asks for the percentage of angular magnification. If Δx is 2.5 mm, and L is 33 cm = 0.33 m, then Δx / L = 0.0025 / 0.33 ≈ 0.0076, or 0.76%. \n\nThis matches option A (0.7%), which is closest. \n\nBut why did I assume Δx = 2.5 mm? Because earlier calculations gave Δx = t * (n2 - n1)/n1 = 0.005 * (1.5 - 1)/1 = 0.0025 m = 2.5 mm. Yes. \n\n"
+  },
+  {
+    "id": 3780,
+    "group": "D",
+    "tail": "ressure. So this suggests that the formula is incorrect. \n\nBut in the second scenario, when I switched T1 and T2, it worked. So perhaps the correct formula is:\n\nln(P2 / P1) = ΔHvap / R (1/T1 - 1/T2)\n\nWait, let me check. If I use this formula, then for the water example with T1 = 373 K, T2 = 383 K, it works:\n\nln(P2/P1) = 40700 / 8.314 * (1/373 - 1/383) ≈ 4900 * 0.000070 ≈ 0.343\n\nSo P2/P1 = e^{0.343"
+  },
+  {
+    "id": 3934,
+    "group": "D",
+    "tail": "\\, \\text{g}}{1.5 \\, \\text{g/cm}^3} \\approx 2.878 \\times 10^{-22} \\, \\text{cm}^3\n   $$\n\n4. **Final Result**:\n   Rounded to two significant figures, the volume is approximately:\n   $$\n   2.9 \\times 10^{-22} \\, \\text{cm}^3\n   $$\n\n---\n\n### Conclusion:\n\nThe volume occupied by one molecule of glucose-1-phosphate is best represented by option **A**:  \n$$\n\\boxed{2.9 \\times 10^{-22}}\n$$\n\nThe answer is (X)."
+  },
+  {
+    "id": 11956,
+    "group": "D",
+    "tail": "otal Heat Added Over 2 Meters\n\n$$\nQ_{total} = q' \\cdot 2 = 99.27 \\cdot 2 = 198.54\\,\\text{W}\n$$\n\n---\n\n### Step 6: Mass Flow Rate and Specific Heat Capacity\n\n$$\nA = \\pi \\left(\\frac{d}{2}\\right)^2 = \\pi \\cdot (0.0254)^2 \\approx 0.00202\\,\\text{m}^2\n$$\n\n$$\n\\dot{m} = \\rho \\cdot A \\cdot v = 0.835 \\cdot 0.00202 \\cdot 8 \\approx 0.0135\\,\\text{kg/s}\n$$\n\n$$\nc_p = 1005\\,\\text{J}/(\\text{kg}\\cdot\\text{K})\n$$\n\n$$"
+  },
+  {
+    "id": 11714,
+    "group": "D",
+    "tail": "Pa.\n\nNow, using the formula f = (2 * μ * N * r) / (π * p):\n\nHere, N is in rev/sec, which is 8.333 rev/sec.\n\nSo:\n\nf = (2 * 0.383 * 8.333 * 0.02) / (π * 183,000)\n\nCalculate numerator: 2 * 0.383 * 8.333 * 0.02 ≈ 2 * 0.383 * 0.16666 ≈ 2 * 0.0638 ≈ 0.1276\n\nDenominator: π * 183,000 ≈ 575,000\n\nThus, f ≈ 0.1276 / 575,000 ≈ 2.22e-7, which is even smaller. Again, conflicting results. \n\nThis suggests that my"
+  },
+  {
+    "id": 9845,
+    "group": "D",
+    "tail": "0 × 6.022 × 10^23 ≈ 1.943 × 6.022 × 10^33 ≈ 11.7 × 10^33 ≈ 1.17 × 10^34 molecules.\n\nNumber of protons N_p = 2 × 1.17 × 10^34 ≈ 2.34 × 10^34.\n\nλ = ln(2)/T_1/2 = 0.693 / 10^33 yr⁻¹.\n\nActivity A = λN_p = 0.693 × 2.34 × 10^(-33 + 34) = 1.62 × 10^1 = 16.2 decays/year.\n\nStill 16.2. This is perplexing. The answer choices don't include this. Maybe the question is asking for something else, like the number"
+  },
+  {
+    "id": 10087,
+    "group": "D",
+    "tail": "gular magnification is approximately 1 + Δx / L. \n\nBut the question asks for the percentage of angular magnification. If Δx is 2.5 mm, and L is 33 cm = 0.33 m, then Δx / L = 0.0025 / 0.33 ≈ 0.0076, or 0.76%. \n\nThis matches option A (0.7%), which is closest. \n\nBut why did I assume Δx = 2.5 mm? Because earlier calculations gave Δx = t * (n2 - n1)/n1 = 0.005 * (1.5 - 1)/1 = 0.0025 m = 2.5 mm. Yes. \n\n"
+  },
+  {
+    "id": 3780,
+    "group": "C",
+    "tail": "ressure. So this suggests that the formula is incorrect. \n\nBut in the second scenario, when I switched T1 and T2, it worked. So perhaps the correct formula is:\n\nln(P2 / P1) = ΔHvap / R (1/T1 - 1/T2)\n\nWait, let me check. If I use this formula, then for the water example with T1 = 373 K, T2 = 383 K, it works:\n\nln(P2/P1) = 40700 / 8.314 * (1/373 - 1/383) ≈ 4900 * 0.000070 ≈ 0.343\n\nSo P2/P1 = e^{0.343"
+  },
+  {
+    "id": 3934,
+    "group": "C",
+    "tail": "\\, \\text{g}}{1.5 \\, \\text{g/cm}^3} \\approx 2.878 \\times 10^{-22} \\, \\text{cm}^3\n   $$\n\n4. **Final Result**:\n   Rounded to two significant figures, the volume is approximately:\n   $$\n   2.9 \\times 10^{-22} \\, \\text{cm}^3\n   $$\n\n---\n\n### Conclusion:\n\nThe volume occupied by one molecule of glucose-1-phosphate is best represented by option **A**:  \n$$\n\\boxed{2.9 \\times 10^{-22}}\n$$\n\nThe answer is (X)."
+  },
+  {
+    "id": 11956,
+    "group": "C",
+    "tail": "otal Heat Added Over 2 Meters\n\n$$\nQ_{total} = q' \\cdot 2 = 99.27 \\cdot 2 = 198.54\\,\\text{W}\n$$\n\n---\n\n### Step 6: Mass Flow Rate and Specific Heat Capacity\n\n$$\nA = \\pi \\left(\\frac{d}{2}\\right)^2 = \\pi \\cdot (0.0254)^2 \\approx 0.00202\\,\\text{m}^2\n$$\n\n$$\n\\dot{m} = \\rho \\cdot A \\cdot v = 0.835 \\cdot 0.00202 \\cdot 8 \\approx 0.0135\\,\\text{kg/s}\n$$\n\n$$\nc_p = 1005\\,\\text{J}/(\\text{kg}\\cdot\\text{K})\n$$\n\n$$"
+  },
+  {
+    "id": 11714,
+    "group": "C",
+    "tail": "Pa.\n\nNow, using the formula f = (2 * μ * N * r) / (π * p):\n\nHere, N is in rev/sec, which is 8.333 rev/sec.\n\nSo:\n\nf = (2 * 0.383 * 8.333 * 0.02) / (π * 183,000)\n\nCalculate numerator: 2 * 0.383 * 8.333 * 0.02 ≈ 2 * 0.383 * 0.16666 ≈ 2 * 0.0638 ≈ 0.1276\n\nDenominator: π * 183,000 ≈ 575,000\n\nThus, f ≈ 0.1276 / 575,000 ≈ 2.22e-7, which is even smaller. Again, conflicting results. \n\nThis suggests that my"
+  },
+  {
+    "id": 9845,
+    "group": "C",
+    "tail": "0 × 6.022 × 10^23 ≈ 1.943 × 6.022 × 10^33 ≈ 11.7 × 10^33 ≈ 1.17 × 10^34 molecules.\n\nNumber of protons N_p = 2 × 1.17 × 10^34 ≈ 2.34 × 10^34.\n\nλ = ln(2)/T_1/2 = 0.693 / 10^33 yr⁻¹.\n\nActivity A = λN_p = 0.693 × 2.34 × 10^(-33 + 34) = 1.62 × 10^1 = 16.2 decays/year.\n\nStill 16.2. This is perplexing. The answer choices don't include this. Maybe the question is asking for something else, like the number"
+  },
+  {
+    "id": 10087,
+    "group": "C",
+    "tail": "gular magnification is approximately 1 + Δx / L. \n\nBut the question asks for the percentage of angular magnification. If Δx is 2.5 mm, and L is 33 cm = 0.33 m, then Δx / L = 0.0025 / 0.33 ≈ 0.0076, or 0.76%. \n\nThis matches option A (0.7%), which is closest. \n\nBut why did I assume Δx = 2.5 mm? Because earlier calculations gave Δx = t * (n2 - n1)/n1 = 0.005 * (1.5 - 1)/1 = 0.0025 m = 2.5 mm. Yes. \n\n"
+  }
+]
