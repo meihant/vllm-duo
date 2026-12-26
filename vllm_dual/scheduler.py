@@ -34,6 +34,10 @@ class DualScheduler(Scheduler):
         self.large_num_computed_tokens: dict[str, int] = {}
         # (request, public output index) -> (private input positions, small round).
         self.pending_large: dict[tuple[str, int], tuple[int, int]] = {}
+        self.dynamic = None
+        if self.dual_model_config.exp_policy:
+            from vllm_dual.trials import Policy
+            self.dynamic = Policy(self.dual_model_config.exp_policy)
         self.graced_head = None
         self.small_round = 0
         self._private_pages: dict[str, tuple[list[int], ...]] = {}
@@ -147,9 +151,12 @@ class DualScheduler(Scheduler):
                 )
                 cfg = self.dual_model_config
                 threshold = cfg.queued_flush_positions or 2 * self.max_num_running_reqs
-                if self.draining_large or positions >= threshold or no_small:
+                if getattr(self, "dynamic", None) is not None:
+                    if self.dynamic.flush(self, positions, self.small_round-oldest, no_small):
+                        return self._schedule_large_flush()
+                elif self.draining_large or positions >= threshold or no_small:
                     return self._schedule_large_flush()
-                if cfg.queued_wait_rounds is not None:
+                elif cfg.queued_wait_rounds is not None:
                     if self.small_round - oldest >= cfg.queued_wait_rounds:
                         return self._schedule_large_flush()
                 elif self.small_round > oldest:
@@ -373,6 +380,8 @@ class DualScheduler(Scheduler):
                         self.large_kv_cache_manager.cache_blocks(req, req.num_prompt_tokens)
             elif scheduler_output.total_num_scheduled_tokens:
                 self.small_round += 1
+                if getattr(self, "dynamic", None) is not None:
+                    self.dynamic.observe(model_runner_output.dual_deferred)
                 for key, delta in model_runner_output.dual_deferred:
                     if key in self.pending_large:
                         raise RuntimeError(f"Output position was queued twice: {key}")

@@ -55,6 +55,12 @@ class IncrementalPenalty:
             )
 
         runner.sampler.apply_penalties = apply
+        if not self.include_prompt and getattr(runner.input_batch, "exp_skip", False):
+            from vllm.v1.sample.sampler import Sampler
+            runner.input_batch.prompt_guard = lambda: (
+                type(runner.sampler) is Sampler and runner.sampler.apply_penalties is apply
+                and not self.include_prompt and not runner.use_async_scheduling
+                and runner.speculative_config is None)
 
     def apply(self, logits, ids, penalties):
         n, vocab = logits.shape

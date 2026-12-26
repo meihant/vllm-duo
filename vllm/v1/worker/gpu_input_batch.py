@@ -96,6 +96,9 @@ class InputBatch:
         self.max_num_reqs = max_num_reqs
         self.max_model_len = max_model_len
         self.reuse_token_ids = False
+        self.exp_skip = False
+        self.shared = None
+        self.prompt_guard = None
         self.max_num_batched_tokens = max_num_batched_tokens
         self.device = device
         self.pin_memory = pin_memory
@@ -326,16 +329,21 @@ class InputBatch:
         end_idx = start_idx + len(request.output_token_ids)
         # Private full-attention requests are append-only until eviction.
         # Their public row can disappear while waiting in the large queue.
-        if self.reuse_token_ids and request.prompt_token_ids is not None and request.prompt_embeds is None:
+        if self.shared is not None and request.prompt_token_ids is not None and request.prompt_embeds is None:
+            self.token_ids_cpu[req_index, :end_idx] = self.shared.view(request)
+            self.is_token_ids[req_index, :end_idx] = True
+        elif self.reuse_token_ids and request.prompt_token_ids is not None and request.prompt_embeds is None:
             cached = getattr(request, "_packed_prefix", None)
-            if cached is None or cached[1] > end_idx:
+            if (cached is None or cached[1] > end_idx or
+                cached[2] is not request.prompt_token_ids or cached[3] is not request.output_token_ids
+                or cached[4] != start_idx):
                 dense = np.empty(self.max_model_len, dtype=np.int32)
                 dense[:start_idx] = request.prompt_token_ids
                 copied = start_idx
             else:
-                dense, copied = cached
+                dense, copied = cached[:2]
             dense[copied:end_idx] = request.output_token_ids[copied - start_idx:]
-            request._packed_prefix = (dense, end_idx)
+            request._packed_prefix = (dense, end_idx, request.prompt_token_ids, request.output_token_ids, start_idx)
             self.token_ids_cpu[req_index, :end_idx] = dense[:end_idx]
             self.is_token_ids[req_index, :end_idx] = True
         else:
@@ -762,8 +770,22 @@ class InputBatch:
         batch_update = self.batch_update_builder.get_and_reset(self.num_reqs)
         for logit_proc in self.logitsprocs.all:
             logit_proc.update_state(batch_update)
-        if batch_update:
+        if batch_update or (self.exp_skip and not self.no_penalties and
+                (self.sampling_metadata.prompt_token_ids is None) != (self.prompt_reason() == "skip")):
             self.sampling_metadata = self._make_sampling_metadata()
+
+    def prompt_reason(self):
+        if not self.exp_skip:
+            return "off"
+        if self.is_spec_decode or self.is_pooling_model or self.logits_processing_needs_token_ids[:self.num_reqs].any() or self.logitsprocs_need_output_token_ids:
+            return "processor"
+        if not self.all_greedy or self.frequency_penalties_reqs or self.presence_penalties_reqs:
+            return "other_penalty_or_sampling"
+        if not self.num_reqs or len(self.repetition_penalties_reqs) != self.num_reqs:
+            return "mixed_or_none"
+        if self.prompt_guard is None or not self.prompt_guard():
+            return "hook"
+        return "skip"
 
     def _make_sampling_metadata(self) -> SamplingMetadata:
         num_reqs = self.num_reqs
@@ -798,6 +820,8 @@ class InputBatch:
             not self.no_penalties
             or self.logits_processing_needs_token_ids[:num_reqs].any()
         )
+        if needs_prompt_token_ids and self.exp_skip and self.prompt_reason() == "skip":
+            needs_prompt_token_ids = False
         # The prompt tokens are used only for applying penalties or
         # step pooling during the sampling/pooling process.
         # Hence copy these tensors only when there are requests which

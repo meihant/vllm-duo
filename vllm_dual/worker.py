@@ -202,6 +202,21 @@ class DualWorker(Worker):
         self.large_model_runner.initialize_kv_cache(large_kv_config)
         if self.dual_model_config.reuse_packed_history:
             self.large_model_runner.input_batch.reuse_token_ids = True
+            if self.dual_model_config.exp_small_packed_history:
+                self.model_runner.input_batch.reuse_token_ids = True
+        cfg = self.dual_model_config
+        self.shared = None
+        if cfg.exp_shared:
+            from vllm_dual.trials import Shared
+            self.shared = Shared(self.model_runner.input_batch.max_model_len)
+        for runner in (self.model_runner, self.large_model_runner):
+            b = runner.input_batch
+            b.exp_skip = cfg.exp_skip_prompt
+            b.shared = self.shared
+            logger.info("DUO_TRIAL small=%s packed=%s skip=%s shared=%s",
+                        runner is self.model_runner, b.reuse_token_ids, b.exp_skip, b.shared is not None)
+        self.prepared = None
+        self.overlap_stats = [0,0,0]
         logger.info(
             "DUAL_KV split_pools=true small_blocks=%d large_blocks=%d "
             "small_bytes=%d large_bytes=%d",
@@ -230,6 +245,18 @@ class DualWorker(Worker):
     @torch.inference_mode()
     def execute_model(self, scheduler_output):
         flush = getattr(scheduler_output, "dual_flush", None)
+        if self.shared is not None:
+            for key in (scheduler_output.finished_req_ids or ()):
+                self.shared.release(key)
+            for key in (scheduler_output.preempted_req_ids or ()):
+                self.shared.release(key)
+        if not flush and self.prepared is not None:
+            from vllm_dual.trials import candidates
+            current = candidates(self, ())
+            order = tuple(scheduler_output.num_scheduled_tokens)
+            self.overlap_stats[1] += 1
+            self.overlap_stats[0] += int(self.prepared == current and tuple(x[0] for x in current) == order)
+            self.prepared = None
         if flush:
             return self._flush_large(scheduler_output, flush)
         if self.dual_model_config.queue_large and scheduler_output.preempted_req_ids:
@@ -550,6 +577,8 @@ class DualWorker(Worker):
                 continue  # Native discard, e.g. incomplete prefill.
             token = output.sampled_token_ids[row][0]
             self._append_runner_token(self.large_model_runner, rid, token)
+            if self.shared is not None:
+                self.shared.commit(self.model_runner.requests[rid], token)
             state = self.dual_request_states[rid]
             state.commit_forwards(plan)
             if validate:
@@ -583,6 +612,12 @@ class DualWorker(Worker):
                 raise FloatingPointError("Non-finite large logits in queued execution")
             top = logits.argmax(-1).tolist()
         # Sampling on the private runner appends its own token exactly once.
+        if self.dual_model_config.exp_overlap:
+            from vllm_dual.trials import candidates
+            from time import perf_counter_ns
+            tick = perf_counter_ns()
+            self.prepared = candidates(self, self.pending_large)
+            self.overlap_stats[2] += perf_counter_ns() - tick
         output = runner.sample_tokens(None)
         for rid, index in keys:
             row = output.req_id_to_index[rid]
@@ -591,6 +626,8 @@ class DualWorker(Worker):
             state = self.dual_request_states[rid]
             assert state.output_index == index and state.small_num_computed_tokens == plan.history_len_before
             self._append_runner_token(self.model_runner, rid, token)
+            if self.shared is not None:
+                self.shared.commit(self.model_runner.requests[rid], token)
             state.large_num_computed_tokens = plan.history_len_before
             if validate:
                 assert token == top[row]

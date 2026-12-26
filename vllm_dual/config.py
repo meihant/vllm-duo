@@ -96,6 +96,12 @@ class DualModelConfig:
     compact_steps: bool | None = field(default=None, kw_only=True)
     overlap_sampling: bool | None = field(default=None, kw_only=True)
 
+    exp_small_packed_history: bool = field(default=False, kw_only=True)
+    exp_skip_prompt: bool = field(default=False, kw_only=True)
+    exp_shared: bool = field(default=False, kw_only=True)
+    exp_overlap: bool = field(default=False, kw_only=True)
+    exp_policy: str = field(default="", kw_only=True)
+
     def __post_init__(self) -> None:
         if type(self.auto_split_kv_cache) is not bool:
             raise ValueError("auto_split_kv_cache must be a boolean")
@@ -107,6 +113,11 @@ class DualModelConfig:
         if self.merge_route_readback is None:
             object.__setattr__(self, "merge_route_readback", queued_canary)
         active = queued_canary and self.merge_route_readback
+        for key in ("exp_small_packed_history","exp_skip_prompt","exp_shared","exp_overlap"):
+            if type(getattr(self,key)) is not bool or (getattr(self,key) and not active):
+                raise ValueError(key)
+        if self.exp_policy and not active:
+            raise ValueError("requires queued Canary")
         for name in _CANARY_OPTIONS:
             value = getattr(self, name)
             if value is None:
@@ -248,7 +259,7 @@ class DualModelConfig:
         return cls(**value)
 
     def to_dict(self) -> dict[str, Any]:
-        values = asdict(self)
+        values = {k:v for k,v in asdict(self).items() if v or not k.startswith("exp_")}
         if self.auto_split_kv_cache:
             del values["small_kv_cache_bytes"], values["large_kv_cache_bytes"]
         else:
