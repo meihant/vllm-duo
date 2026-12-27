@@ -1,0 +1,73 @@
+waiting on gpu.lock 2026-12-26T23:39:17+08:00
+acquired gpu.lock 2026-12-27T07:05:57+08:00
+loaded model-00001-of-00005.safetensors
+loaded model-00002-of-00005.safetensors
+loaded model-00003-of-00005.safetensors
+loaded model-00004-of-00005.safetensors
+loaded model-00005-of-00005.safetensors
+fixed/A/dev/11242.json
+fixed/A/dev/2096.json
+fixed/A/dev/1318.json
+fixed/A/dev/6080.json
+fixed/A/dev/4717.json
+fixed/A/dev/7330.json
+fixed/A/dev/5870.json
+fixed/A/dev/8898.json
+fixed/A/dev/10401.json
+fixed/A/dev/4455.json
+fixed/A/dev/3098.json
+fixed/A/dev/360.json
+fixed/A/dev/12246.json
+fixed/A/dev/9345.json
+fixed/A/dev/9070.json
+fixed/A/dev/5223.json
+fixed/A/dev/10374.json
+fixed/A/dev/11121.json
+fixed/A/dev/4830.json
+fixed/A/dev/8383.json
+fixed/A/dev/329.json
+fixed/A/dev/3448.json
+fixed/A/dev/6287.json
+fixed/A/dev/4118.json
+fixed/A/dev/2140.json
+fixed/A/dev/11562.json
+fixed/A/dev/7559.json
+fixed/A/dev/948.json
+fixed/A/dev/11122.json
+fixed/A/dev/2258.json
+fixed/A/dev/7460.json
+fixed/A/dev/307.json
+fixed/A/dev/6471.json
+fixed/A/dev/3101.json
+fixed/A/dev/9331.json
+fixed/A/dev/10644.json
+fixed/A/dev/5575.json
+fixed/A/dev/1487.json
+fixed/A/dev/11293.json
+fixed/A/dev/5022.json
+fixed/A/dev/8429.json
+fixed/A/dev/4422.json
+fixed/A/dev/2949.json
+fixed/A/dev/5003.json
+fixed/A/dev/6478.json
+fixed/A/dev/217.json
+fixed/A/dev/12096.json
+fixed/A/dev/5892.json
+fixed/A/dev/10142.json
+fixed/A/dev/10815.json
+fixed/A/dev/1661.json
+fixed/A/dev/7826.json
+fixed/A/dev/2196.json
+fixed/A/dev/10534.json
+fixed/A/dev/6986.json
+fixed/A/dev/4169.json
+fixed/A/dev/2171.json
+fixed/A/dev/11601.json
+fixed/A/dev/5869.json
+fixed/A/dev/4990.json
+fixed/A/dev/9632.json
+fixed/A/dev/2919.json
+fixed/A/dev/10563.json
+fixed/A/dev/7999.json
+complete ['oracle_100_1', 'single_100_1', 'cont_25_1', 'cont_50_1', 'cont_75_1', 'cont_100_1', 'cont_50_8', 'cont_50_32', 'cont_100_8', 'cont_100_32']
+exit 0 2026-12-27T07:14:25+08:00

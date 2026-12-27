@@ -1,0 +1,1 @@
+{"t": 8192, "b": 3, "count": 1584, "stored": 5366611968, "preempt": 0, "min_free": [47, 47], "peak": [1536, 1536], "resident": true, "tokens": 25328, "next_required": 2049, "next_budget": 1566, "mem": {"nvml": 25617629184, "free": 8742109184, "allocated": 23107968000, "peak": 24455753216, "reserved": 24918360064, "peak_reserved": 24918360064}}

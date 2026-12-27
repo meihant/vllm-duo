@@ -1,0 +1,10 @@
+{
+  "flushes": 38,
+  "paired": 25,
+  "skipped": 153,
+  "max_logit_delta": 0.0625,
+  "top1_flips": 0.0,
+  "base_ms": 1027.922950744629,
+  "ideal_ms": 1158.8270072937012,
+  "median_saved_ms": -5.710845947265625
+}

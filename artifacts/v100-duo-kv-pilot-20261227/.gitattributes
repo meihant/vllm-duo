@@ -1,0 +1,4 @@
+*.xz binary
+*.patch -text -whitespace
+*.json -text
+*.profile -text

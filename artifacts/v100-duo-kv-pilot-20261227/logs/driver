@@ -1,0 +1,62 @@
+PID 2141 waiting for GPU lock 2026-12-26T20:54:08+08:00
+PID 2141 acquired 2026-12-26T21:07:27+08:00
+2026-12-26T21:07:27+08:00 gaps gaps.py
+2026-12-26T21:07:27+08:00 oracle_check smoke_paths.py oracle
+2026-12-26T21:08:07+08:00 cal8 run.py D 2 8192 cal7500
+2026-12-26T21:10:05+08:00 hf_check smoke_paths.py hf
+EXIT 1 2026-12-26T21:11:21+08:00
+PID 3146 waiting for GPU lock 2026-12-26T21:11:37+08:00
+PID 3146 acquired 2026-12-26T21:11:37+08:00
+2026-12-26T21:11:37+08:00 oracle_check smoke_paths.py oracle
+2026-12-26T21:13:07+08:00 hf_check smoke_paths.py hf
+2026-12-26T21:14:34+08:00 fit quality.py fit
+2026-12-26T21:16:55+08:00 gpu_B_4_512 smoke_paths.py ring B_4_512
+2026-12-26T21:18:28+08:00 dev8q pilot.py D 4 4096 dev
+2026-12-26T21:22:37+08:00 pure8q pilot.py L 4 4096 dev
+2026-12-26T21:25:59+08:00 small_fixed quality.py B dev
+2026-12-26T21:26:22+08:00 map_fixed quality.py A dev
+next.sh: line 6:  4193 Killed                  python -u "$@" >> "logs/$name.log" 2>&1
+2026-12-26T21:26:31+08:00 pilot_metrics policy.py initial
+2026-12-26T21:26:32+08:00 oracle replay.py 4 4096 oracle
+2026-12-26T21:58:40+08:00 dev run.py D 4 4096 dev dev3500
+2026-12-26T22:53:17+08:00 dev8 run.py D 2 8192 dev7500
+2026-12-26T23:07:50+08:00 select quality.py B dev dev3500 dev7500
+2026-12-26T23:27:24+08:00 mapping quality.py A dev
+next.sh: line 6:  5994 Killed                  python -u "$@" >> "logs/$name.log" 2>&1
+2026-12-26T23:27:38+08:00 gpu_B_4_1024 smoke_paths.py ring B_4_1024
+2026-12-26T23:28:19+08:00 pilot_B_4_1024 pilot.py B_4_1024 4 4096 dev
+2026-12-26T23:34:22+08:00 dev_B_4_1024 run.py B_4_1024 4 4096 dev dev3500
+2026-12-27T00:49:24+08:00 dev8_B_4_1024 run.py B_4_1024 2 8192 dev7500
+2026-12-27T01:07:55+08:00 capacity_D_8192 capacity.py D 8192
+2026-12-27T01:09:04+08:00 capacity_D_4096 capacity.py D 4096
+2026-12-27T01:10:01+08:00 capacity_B_4_1024_8192 capacity.py B_4_1024 8192
+2026-12-27T01:11:28+08:00 capacity_B_4_1024_4096 capacity.py B_4_1024 4096
+2026-12-27T01:12:34+08:00 clock_D_2_8192 replay.py 2 8192 D
+2026-12-27T01:18:30+08:00 clock_B_4_1024_2_8192 replay.py 2 8192 B_4_1024
+2026-12-27T01:24:54+08:00 clock_L_2_8192 replay.py 2 8192 L
+2026-12-27T01:29:59+08:00 profile_D_2_8192 profile_intervals.py D 2 8192
+2026-12-27T01:31:15+08:00 profile_L_2_8192 profile_intervals.py L 2 8192
+2026-12-27T01:32:26+08:00 profile_B_4_1024_2_8192 profile_intervals.py B_4_1024 2 8192
+2026-12-27T01:33:51+08:00 clock_D_1_8192 replay.py 1 8192 D
+2026-12-27T01:39:25+08:00 clock_B_4_1024_1_8192 replay.py 1 8192 B_4_1024
+2026-12-27T01:45:28+08:00 clock_L_1_8192 replay.py 1 8192 L
+2026-12-27T01:49:29+08:00 profile_D_1_8192 profile_intervals.py D 1 8192
+2026-12-27T01:50:43+08:00 profile_L_1_8192 profile_intervals.py L 1 8192
+2026-12-27T01:51:44+08:00 profile_B_4_1024_1_8192 profile_intervals.py B_4_1024 1 8192
+2026-12-27T01:53:06+08:00 clock_D_4_4096 replay.py 4 4096 D
+2026-12-27T02:04:55+08:00 clock_B_4_1024_4_4096 replay.py 4 4096 B_4_1024
+2026-12-27T02:17:55+08:00 clock_L_4_4096 replay.py 4 4096 L
+2026-12-27T02:24:57+08:00 profile_D_4_4096 profile_intervals.py D 4 4096
+2026-12-27T02:26:55+08:00 profile_L_4_4096 profile_intervals.py L 4 4096
+2026-12-27T02:28:23+08:00 profile_B_4_1024_4_4096 profile_intervals.py B_4_1024 4 4096
+2026-12-27T02:30:48+08:00 clock_D_1_4096 replay.py 1 4096 D
+2026-12-27T02:38:03+08:00 clock_B_4_1024_1_4096 replay.py 1 4096 B_4_1024
+2026-12-27T02:46:35+08:00 clock_L_1_4096 replay.py 1 4096 L
+2026-12-27T02:52:28+08:00 profile_D_1_4096 profile_intervals.py D 1 4096
+2026-12-27T02:53:53+08:00 profile_L_1_4096 profile_intervals.py L 1 4096
+2026-12-27T02:55:12+08:00 profile_B_4_1024_1_4096 profile_intervals.py B_4_1024 1 4096
+2026-12-27T02:56:54+08:00 test_D run.py D 4 4096 test test3500
+2026-12-27T04:54:54+08:00 test8_D run.py D 2 8192 test7500
+2026-12-27T05:23:27+08:00 test_L run.py L 4 4096 test test3500
+2026-12-27T06:51:11+08:00 test8_L run.py L 2 8192 test7500
+EXIT 0 2026-12-27T07:05:57+08:00
