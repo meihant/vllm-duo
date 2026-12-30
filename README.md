@@ -14,8 +14,6 @@ router to choose which model generates each token or span.
 
 | Router | Small Language Model | Large Language Model | Router Link |
 | --- | --- | --- | --- |
-| Normalized entropy | Qwen3-0.6B | Qwen3-8B | [Example](examples/routers/entropy.json) |
-| Random or forced routing | Qwen3-0.6B | Qwen3-8B | [Router guide](docs/supported_routers.md) |
 | R2R | Qwen3-0.6B | Qwen3-8B | [Checkpoint](https://huggingface.co/nics-efc/R2R_router_collections/tree/main/Qwen3-0.6B%2BQwen3-8B) |
 | CITER | Qwen3-0.6B | Qwen3-32B | [Checkpoint registry](https://github.com/meihant/canary_pub/blob/main/checkpoints/baselines.json) |
 | Co-LLM | Co-LLM Qwen3-0.6B | Qwen3-32B | [Model registry](https://github.com/meihant/canary_pub/blob/main/checkpoints/baselines.json) |
@@ -28,49 +26,43 @@ Qwen3-0.6B and Qwen3-8B.
 
 ## Environment setup
 
-Use Linux and an NVIDIA GPU with a CUDA 12.9-compatible driver and enough memory
-for both models. The setup below matches the existing Python 3.12 / PyTorch 2.9.0
-environment and reuses vLLM 0.11.2 precompiled binaries.
+Use Linux, Apptainer, Git, Python 3.11 with pip and one NVIDIA GPU with
+at least 80 GB of memory. Keep the image, environments and weights in a
+shared directory outside the checkout.
 
 ```bash
-conda create -n vllm-duo python=3.12 pip git git-lfs -y
-conda activate vllm-duo
-GIT_LFS_SKIP_SMUDGE=1 git clone --branch main https://github.com/meihant/vllm-duo.git
+GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 https://github.com/meihant/vllm-duo.git
 cd vllm-duo
-
-python -m pip install torch==2.9.0 torchvision==0.24.0 torchaudio==2.9.0 \
-  --index-url https://download.pytorch.org/whl/cu129
-python -m pip install vllm==0.11.2 transformers==4.57.6 \
-  -r requirements/build.txt 'huggingface-hub[cli]>=0.28,<1'
-python -m pip download --no-deps vllm==0.11.2 --dest .wheels
-VLLM_USE_PRECOMPILED=1 \
-VLLM_PRECOMPILED_WHEEL_LOCATION="$(find "$PWD/.wheels" -name 'vllm-0.11.2-*.whl' -print -quit)" \
-  python -m pip install --no-build-isolation --no-deps -e .
-
-huggingface-cli download Qwen/Qwen3-0.6B --local-dir models/Qwen3-0.6B
-huggingface-cli download Qwen/Qwen3-8B --local-dir models/Qwen3-8B
+export CANARY_WORK="$HOME/vllm-duo-work"
+bash install_container.sh
+bash download.sh
 ```
 
-Choose a router from the [supported routers](https://github.com/meihant/vllm-duo/blob/main/docs/supported_routers.md), prepare
-its source and checkpoint, and copy its example configuration to `router.json`.
-Set `model` to the small-model path. Under `additional_config.dual_model`, set
-`large_model`, `router_type`, `router_source`, and `router_checkpoint` as needed.
-Relative paths are resolved from the working directory; run the following
-commands from the repository root with the Conda environment active.
+The installer pairs this checkout with the vLLM 0.12.0 container. The download
+script fetches the Canary adapter and verifies Qwen3-0.6B, Qwen3-32B and both router
+checkpoints. To reuse existing models, link their directories under
+`$CANARY_WORK/models/` before downloading.
+
+For an offline GPU node, run `bash install_container.sh --prepare-only` and
+`bash download.sh` on the login node. Set `CANARY_ARCH=arm64` for an ARM GPU
+host or `amd64` for x86-64. Then run `bash install_container.sh` on the GPU
+node with the same checkout and `CANARY_WORK`.
 
 ## Local inference
 
+The quick start uses Canary with Qwen3-0.6B and Qwen3-32B, a threshold of
+0.45 and a 32,768-token context.
+
 ```bash
-python -m vllm_dual run --config router.json \
-  --prompt 'The capital of France is' --max-tokens 512 \
-  --output-json artifacts/generation.json
+bash run.sh inference.py --router canary --prompt 'What is the capital of France?' \
+  --output-json artifacts/generation.json --save-config router.json
 ```
 
-The command prints and saves the generated text, token IDs, elapsed generation
-time, and tokens per second. Timing includes prefill and decoding, and excludes
-model loading. The default context limit is 2,048 tokens, including input and
-output; configure `max_model_len` and `max_num_batched_tokens` together to change
-it. The output limit is 512 tokens, including for GSM8K.
+Omit `--router` to use CITER at 0.915. Override the threshold with
+`--threshold` and the 512-token output limit with `--max-tokens`.
+The JSON records the reply, token IDs, large-model token count and generation
+speed. For the server below, run `bash run.sh -m vllm_dual serve --config router.json --host 127.0.0.1 --port 8000`
+to use the same container.
 
 ## OpenAI-compatible server
 
