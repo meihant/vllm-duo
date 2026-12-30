@@ -13,12 +13,15 @@ def git(*args, env=None):
 def sync():
     git("fetch", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*")
     main = git("rev-parse", "refs/remotes/origin/main")
+    if main != git("rev-parse", "refs/remotes/origin/v1.4"):
+        print("Waiting for main to match v1.4.")
+        return
     readme = git("rev-parse", f"{main}:README.md")
     branches = git("for-each-ref", "--format=%(refname:strip=3)",
                    "refs/remotes/origin/").splitlines()
     updates = []
     for branch in branches:
-        if branch in {"HEAD", "main"}:
+        if branch in {"HEAD", "main", "v1.4"} or branch.startswith("backup/"):
             continue
         parent = git("rev-parse", f"refs/remotes/origin/{branch}")
         current = git("ls-tree", parent, "--", "README.md")

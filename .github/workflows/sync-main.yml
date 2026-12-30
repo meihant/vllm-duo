@@ -1,0 +1,42 @@
+name: Mirror v1.4 to main
+
+on:
+  push:
+    branches: [v1.4, main]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mirror-v1-4-to-main
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Move main to the current v1.4 commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          git init --bare -q mirror.git
+          cd mirror.git
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          # Fetch fresh tips even for a delayed or retried event. No checkout.
+          git fetch --no-tags --filter=tree:0 origin \
+            refs/heads/v1.4:refs/heads/source refs/heads/main:refs/heads/target
+          source_sha=$(git rev-parse source)
+          main_sha=$(git rev-parse target)
+          echo "v1.4=$source_sha main=$main_sha"
+          if [[ $source_sha == "$main_sha" ]]; then exit 0; fi
+          updates=("$source_sha:refs/heads/main")
+          if ! git merge-base --is-ancestor "$main_sha" "$source_sha"; then
+            updates+=("$main_sha:refs/heads/backup/main-$main_sha")
+          fi
+          git push --atomic --force-with-lease="refs/heads/main:$main_sha" origin "${updates[@]}"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$source_sha"
