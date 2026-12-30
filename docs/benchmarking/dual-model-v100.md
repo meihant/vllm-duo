@@ -20,4 +20,4 @@
 | 双模型，大模型概率 0.6 | 251.3 |
 | 双模型，大模型概率 0.8 | 264.9 |
 
-另一次同配置对照中，大模型概率为 0.1 时，开启攒批后吞吐从 406.1 升至 490.4 tok/s（+20.8%）。[基准脚本](../../artifacts/server-v100/benchmark_modes.py) · [各组原始结果](../../artifacts/server-v100/)
+另一次同配置对照中，大模型概率为 0.1 时，开启攒批后吞吐从 406.1 升至 490.4 tok/s（+20.8%）。[基准脚本](https://github.com/meihant/vllm-duo/blob/565ce1168e39486c6d55602bba7b2538f222645d/artifacts/server-v100/benchmark_modes.py) · [各组原始结果](https://github.com/meihant/vllm-duo/tree/565ce1168e39486c6d55602bba7b2538f222645d/artifacts/server-v100/)

@@ -7,7 +7,7 @@
       "mode": "lazy",
       "sync_forward_enabled": true,
       "router_type": "grpo",
-      "router_checkpoint": "./grpo_switch_policy_2600.pt",
+      "router_checkpoint": "./examples/routers/grpo_switch_policy_2600.pt",
       "router_large_threshold": 0.5,
       "queue_large": true,
       "large_min_batch_size": 4,

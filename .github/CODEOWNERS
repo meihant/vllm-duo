@@ -84,7 +84,7 @@ CMakeLists.txt @tlrmchlsmth @LucasWilkinson
 mkdocs.yaml @hmellor
 
 # Linting
-.markdownlint.yaml @hmellor
+/.github/.markdownlint.yaml @hmellor
 .pre-commit-config.yaml @hmellor
 /tools/pre_commit @hmellor
 
@@ -156,5 +156,5 @@ mkdocs.yaml @hmellor
 
 # Security guide and policies
 /docs/usage/security.md @russellb
-/SECURITY.md @russellb
+/.github/SECURITY.md @russellb
 /docs/contributing/vulnerability_management.md @russellb

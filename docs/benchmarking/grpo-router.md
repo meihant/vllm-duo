@@ -56,7 +56,7 @@ done
 
 计时外核对路由时，用 `--batch 8 --workload check` 分别运行 V2 和 V3，比较两个运行目录的 `actions-tokens.json`。每条请求记录 32 对路由动作和 token ID。
 
-阈值 0.6475 下，V2 在 B=128、256 合成输入上的实际 8B 占比分别为 15.65%、15.06%，在 GSM8K 上为 3.84%。大批合成输入上有少量请求随 FP16 组批形状改变生成轨迹，逐项核对见报告。[约 15% 路由率的结果和对齐记录](../../artifacts/grpo-blackwell-15pct/report.md) · [原阈值 0.5 的结果和配置](../../artifacts/grpo-blackwell-batch/report.md)
+阈值 0.6475 下，V2 在 B=128、256 合成输入上的实际 8B 占比分别为 15.65%、15.06%，在 GSM8K 上为 3.84%。大批合成输入上有少量请求随 FP16 组批形状改变生成轨迹，逐项核对见报告。[约 15% 路由率的结果和对齐记录](https://github.com/meihant/vllm-duo/blob/565ce1168e39486c6d55602bba7b2538f222645d/artifacts/grpo-blackwell-15pct/report.md) · [原阈值 0.5 的结果和配置](https://github.com/meihant/vllm-duo/blob/565ce1168e39486c6d55602bba7b2538f222645d/artifacts/grpo-blackwell-batch/report.md)
 
 ### 原版 GRPO 的 V3 对照
 
@@ -68,7 +68,7 @@ done
 | 合成 / 256 | 5,320.4 | 5,530.7 | +3.95% | 4,934 / 32,768 | 106 |
 | GSM8K / 96 | 4,071.8 | 4,040.9 | −0.76% | 118 / 3,072 | 20 |
 
-三档的 V2、V3 输出摘要、8B 动作数、8B 前向次数及处理位置数逐轮一致。另在 B=8 逐位置核对了全部 256 对路由动作和 token ID，其中 27 个位置选择 8B。[三轮原始记录](../../artifacts/grpo-blackwell-v3/measurements.json)
+三档的 V2、V3 输出摘要、8B 动作数、8B 前向次数及处理位置数逐轮一致。另在 B=8 逐位置核对了全部 256 对路由动作和 token ID，其中 27 个位置选择 8B。[三轮原始记录](https://github.com/meihant/vllm-duo/blob/565ce1168e39486c6d55602bba7b2538f222645d/artifacts/grpo-blackwell-v3/measurements.json)
 
 ### 长输出与显存预算
 
@@ -96,7 +96,7 @@ python benchmarks/benchmark_8b_known_tokens.py --model "$models/Qwen3-8B" \
   --out "$(mktemp -d)/micro.json"
 ```
 
-将相同并发和输入摘要下的 V2 吞吐中位数除以纯 8B 吞吐中位数，即可得到双方启用缓存时的吞吐比。最后一条命令测量 16 条请求补算 8 个已知 token 的 8B 前向耗时。冷缓存吞吐、实际命中和微测结果见[实验报告](../../artifacts/grpo-blackwell-prefix-kv/report.md)。
+将相同并发和输入摘要下的 V2 吞吐中位数除以纯 8B 吞吐中位数，即可得到双方启用缓存时的吞吐比。最后一条命令测量 16 条请求补算 8 个已知 token 的 8B 前向耗时。冷缓存吞吐、实际命中和微测结果见[实验报告](https://github.com/meihant/vllm-duo/blob/565ce1168e39486c6d55602bba7b2538f222645d/artifacts/grpo-blackwell-prefix-kv/report.md)。
 
 ## 复现 V100 小并发基准
 
@@ -122,4 +122,4 @@ python -m vllm_dual benchmark --router-large-threshold 0.65
 | `benchmark --batch B` | `result.json` | 测试配置、各轮吞吐、中位数、8B 工作量及实际并发 |
 | `benchmark --batch B --workload check` | `actions-tokens.json`、`check.jsonl`、`result.json` | 逐请求动作和 token、详细 trace 及本次配置与计数 |
 
-用 `python -m vllm_dual generate --help` 或 `python -m vllm_dual benchmark --help` 查看参数。已有 V100 吞吐、固定概率路由对照与阈值实测见[实验报告](../../artifacts/grpo-v100/report.md)。
+用 `python -m vllm_dual generate --help` 或 `python -m vllm_dual benchmark --help` 查看参数。已有 V100 吞吐、固定概率路由对照与阈值实测见[实验报告](https://github.com/meihant/vllm-duo/blob/565ce1168e39486c6d55602bba7b2538f222645d/artifacts/grpo-v100/report.md)。

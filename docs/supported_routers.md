@@ -130,7 +130,7 @@ task-calibrated threshold. Immediate and queued execution are supported.
 
 ```bash
 git lfs install --local
-git lfs pull --include=grpo_switch_policy_2600.pt
+git lfs pull --include=examples/routers/grpo_switch_policy_2600.pt
 cp examples/routers/grpo.json router.json
 ```
 
