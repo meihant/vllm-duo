@@ -96,3 +96,28 @@ def test_gemma_shared_vocab_and_text_only_sampling(monkeypatch):
     large.eos_token_id = [2]
     with pytest.raises(ValueError, match="eos_token_id"):
         w._check_model_compatibility()
+
+
+@pytest.mark.parametrize("setting, calls", [(None, 1), ("0", 0), ("1", 1)])
+def test_optional_flashinfer_autotune(monkeypatch, setting, calls):
+    """Turning off the full profiling pass preserves the attention warmup."""
+    from vllm.model_executor.warmup import kernel_warmup as warmup
+
+    name = "VLLM_ENABLE_FLASHINFER_AUTOTUNE"
+    if setting is None:
+        monkeypatch.delenv(name, raising=False)
+    else:
+        monkeypatch.setenv(name, setting)
+    monkeypatch.setattr(warmup, "is_deep_gemm_supported", lambda: False)
+    monkeypatch.setattr(warmup, "has_flashinfer", lambda: True)
+    monkeypatch.setattr(warmup, "current_platform", Mock(has_device_capability=lambda _: True))
+    tune = Mock()
+    monkeypatch.setattr(warmup, "flashinfer_autotune", tune)
+    runner = Mock(is_pooling_model=False)
+    runner.attn_groups = [[Mock(backend=Mock(get_name=lambda: "FLASHINFER"))]]
+    warmup.kernel_warmup(SimpleNamespace(model_runner=runner))
+    assert tune.call_count == calls
+    runner._dummy_run.assert_called_once_with(
+        num_tokens=16, skip_eplb=True, is_profile=True,
+        force_attention=True, create_mixed_batch=True,
+    )

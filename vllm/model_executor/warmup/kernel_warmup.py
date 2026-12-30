@@ -38,7 +38,10 @@ def kernel_warmup(worker: "Worker"):
 
     # FlashInfer autotune for Hopper (SM 9.0) and Blackwell (SM 10.0) GPUs
     if has_flashinfer() and current_platform.has_device_capability(90):
-        flashinfer_autotune(worker.model_runner)
+        if envs.VLLM_ENABLE_FLASHINFER_AUTOTUNE:
+            flashinfer_autotune(worker.model_runner)
+        else:
+            logger.info("Skipping optional FlashInfer autotuning by configuration.")
 
     # FlashInfer attention warmup
     # Only warmup if the model has FlashInfer attention groups

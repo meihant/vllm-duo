@@ -35,6 +35,7 @@ if TYPE_CHECKING:
     VLLM_USAGE_STATS_SERVER: str = "https://stats.vllm.ai"
     VLLM_NO_USAGE_STATS: bool = False
     VLLM_DISABLE_FLASHINFER_PREFILL: bool = False
+    VLLM_ENABLE_FLASHINFER_AUTOTUNE: bool = True
     VLLM_DO_NOT_TRACK: bool = False
     VLLM_USAGE_SOURCE: str = ""
     VLLM_CONFIGURE_LOGGING: int = 1
@@ -602,6 +603,10 @@ environment_variables: dict[str, Callable[[], Any]] = {
         "VLLM_USAGE_STATS_SERVER", "https://stats.vllm.ai"
     ),
     "VLLM_NO_USAGE_STATS": lambda: os.environ.get("VLLM_NO_USAGE_STATS", "0") == "1",
+    # Optional full-batch profiling pass after KV cache allocation.
+    "VLLM_ENABLE_FLASHINFER_AUTOTUNE": lambda: bool(
+        int(os.getenv("VLLM_ENABLE_FLASHINFER_AUTOTUNE", "1"))
+    ),
     "VLLM_DISABLE_FLASHINFER_PREFILL": lambda: os.environ.get(
         "VLLM_DISABLE_FLASHINFER_PREFILL", "0"
     )

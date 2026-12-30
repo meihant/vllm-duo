@@ -158,6 +158,12 @@ Top-level fields are vLLM engine arguments, such as `model`, `max_model_len`,
 `max_num_batched_tokens`, and `max_num_seqs`. Local inference and serving share
 the same defaults and configuration loader.
 
+On Hopper and newer GPUs, the optional FlashInfer autotuner can run a full
+`max_num_batched_tokens` forward after allocating the KV cache. Set
+`VLLM_ENABLE_FLASHINFER_AUTOTUNE=0` for dense FlashAttention workloads that
+do not need this pass. The default is `1`. This switch preserves CUDA graph
+capture, the regular attention warmup and the configured KV cache size.
+
 
 ## Legacy V4 and phase 2
 
