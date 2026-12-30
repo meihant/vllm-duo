@@ -27,7 +27,7 @@ from vllm import LLM, SamplingParams  # noqa: E402
 from vllm.inputs import TokensPrompt  # noqa: E402
 
 from vllm_dual.config import DualModelConfig  # noqa: E402
-from vllm_dual.router import LARGE, SMALL  # noqa: E402
+from vllm_dual.routers import LARGE, SMALL  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:

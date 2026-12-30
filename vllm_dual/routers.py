@@ -1,18 +1,54 @@
 """Adapters for vLLM token and span routers; model execution stays in DualWorker."""
 
+from __future__ import annotations
+
 import importlib.util
 import sys
+from dataclasses import dataclass
+from hashlib import blake2b
 from pathlib import Path
+from typing import Sequence
 
-import torch
+SMALL = 0
+LARGE = 1
+ROUTE_NAMES = {SMALL: "small", LARGE: "large"}
 
-from .token_routers import (
-    CiterRouter,
-    CoLLMRouter,
-    EntropyRouter,
-    R2RRouter,
-    TokenRouter,
-)
+
+def route_for_position(
+    request_id: str,
+    output_index: int,
+    *,
+    seed: int = 17,
+    p_large: float = 0.10,
+) -> int:
+    if output_index < 0:
+        raise ValueError("output_index must be non-negative")
+    if not 0.0 <= p_large <= 1.0:
+        raise ValueError("p_large must be in [0, 1]")
+    payload = f"{seed}:{request_id}:{output_index}".encode()
+    value = int.from_bytes(blake2b(payload, digest_size=8).digest(), "little")
+    u = value / float(1 << 64)
+    return LARGE if u < p_large else SMALL
+
+
+@dataclass(frozen=True)
+class DeterministicRouter:
+    seed: int = 17
+    p_large: float = 0.10
+    forced_routes: Sequence[int] | None = None
+
+    def route(self, request_id: str, output_index: int) -> int:
+        if self.forced_routes is not None and output_index < len(self.forced_routes):
+            route = self.forced_routes[output_index]
+            if route not in (SMALL, LARGE):
+                raise ValueError(f"invalid forced route: {route}")
+            return route
+        return route_for_position(
+            request_id,
+            output_index,
+            seed=self.seed,
+            p_large=self.p_large,
+        )
 
 
 def load_source(source, relative_path, module_name):
@@ -25,42 +61,26 @@ def load_source(source, relative_path, module_name):
     return module
 
 
-class CanaryMarginRouter(TokenRouter):
-    """Canary native_three_margin: hidden state, top logits, candidate embedding."""
-
-    def __init__(self, config, hidden_size, device, runner):
-        adapter = "hf_eval/code/all_states/comb_jellies/r2r_disagreement_head.py"
-        root = Path(config.router_source).expanduser()
-        # Accept existing adapter roots as well as current Canary checkouts.
-        if not (root / adapter).is_file() and (root / "tools/vllm_duo" / adapter).is_file():
-            root = root / "tools/vllm_duo"
-        source = load_source(root, adapter, "_vllm_dual_canary_head")
-        self.head, _ = source.load(config.router_checkpoint, device)
-        if self.head.config["hidden_dim"] != hidden_size or self.head.include_entropy:
-            raise ValueError(
-                "Expected a three-feature checkpoint matching the small model"
-            )
-        super().__init__(config, runner)
-
-    def select_large(self, hidden, logits):
-        candidate = logits.argmax(dim=-1)
-        embedding = self.runner.model.embed_input_ids(candidate)
-        features = torch.cat(
-            (
-                hidden,
-                logits.topk(self.head.config["top_k"], sorted=True).values,
-                embedding,
-            ),
-            dim=-1,
-        ).half()
-        return self.head(features).sigmoid() >= self.threshold
-
-
 def load_router(config, model_config, device, runner):
-    if config.router_type == "entropy":
-        return EntropyRouter(config, runner)
-    if config.router_type == "collm":
-        return CoLLMRouter(config, runner)
+    from .token_routers import (
+        CiterRouter,
+        CoLLMRouter,
+        EntropyRouter,
+        ForceLLMRouter,
+        ForceSLMRouter,
+        R2RRouter,
+        RandomRouter,
+    )
+
+    simple = {
+        "entropy": EntropyRouter,
+        "collm": CoLLMRouter,
+        "random": RandomRouter,
+        "force_slm": ForceSLMRouter,
+        "force_llm": ForceLLMRouter,
+    }
+    if config.router_type in simple:
+        return simple[config.router_type](config, runner)
     if config.router_type == "citer":
         return CiterRouter(config, runner, model_config.hf_config.hidden_size, device)
     if config.router_type == "r2r":
@@ -76,7 +96,11 @@ def load_router(config, model_config, device, runner):
             large_threshold=config.router_large_threshold,
         )
     if config.router_type == "canary_native_three_margin":
-        return CanaryMarginRouter(
+        root = Path(config.router_source).expanduser()
+        if (root / "tools/vllm_duo/router.py").is_file():
+            root = root / "tools/vllm_duo"
+        adapter = load_source(root, "router.py", "_vllm_dual_canary")
+        return adapter.load_router(
             config, model_config.hf_config.hidden_size, device, runner
         )
     if config.router_type == "comb_jellies":

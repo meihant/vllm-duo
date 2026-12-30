@@ -11,7 +11,7 @@ from vllm.v1.core.sched.scheduler import Scheduler
 
 from .batch_gate import LargeBatchGate
 from .config import DualModelConfig
-from .router import LARGE, DeterministicRouter
+from .routers import LARGE, DeterministicRouter
 from .request_view import RequestIdView, RequestProgressView
 from .scheduler_output import DualStepMetadata
 

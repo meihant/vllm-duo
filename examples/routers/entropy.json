@@ -7,7 +7,7 @@
       "mode": "lazy",
       "sync_forward_enabled": true,
       "router_type": "entropy",
-      "router_large_threshold": 1.0,
+      "router_large_threshold": 0.2,
       "queue_large": true,
       "large_min_batch_size": 4,
       "large_max_wait_steps": 4,

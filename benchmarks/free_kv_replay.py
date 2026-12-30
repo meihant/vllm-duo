@@ -16,7 +16,7 @@ import torch
 from vllm import LLM, SamplingParams
 from vllm.v1.core.sched.output import NewRequestData, SchedulerOutput
 from vllm_dual.config import DualModelConfig
-from vllm_dual.router import DeterministicRouter, LARGE
+from vllm_dual.routers import DeterministicRouter, LARGE
 from vllm_dual.scheduler_output import DualStepMetadata
 
 

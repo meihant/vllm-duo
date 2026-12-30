@@ -1,6 +1,6 @@
 """Experimental dual-model token routing helpers."""
 
-from .router import LARGE, SMALL, DeterministicRouter, route_for_position
+from .routers import LARGE, SMALL, DeterministicRouter, route_for_position
 from .state import DualRequestState, StepPlan
 
 __all__ = [

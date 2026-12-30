@@ -8,7 +8,7 @@
       "sync_forward_enabled": true,
       "router_type": "canary_native_three_margin",
       "router_source": "./routers/canary",
-      "router_checkpoint": "./routers/canary/checkpoints/native_three_margin.pt",
+      "router_checkpoint": "./routers/canary/checkpoints/native_margin_three_0.6_8B.pt",
       "router_large_threshold": 0.5,
       "queue_large": true,
       "large_min_batch_size": 4,

@@ -6,7 +6,7 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-from vllm_dual.router import DeterministicRouter, ROUTE_NAMES
+from vllm_dual.routers import DeterministicRouter, ROUTE_NAMES
 
 
 ROOT = Path(__file__).resolve().parents[2]

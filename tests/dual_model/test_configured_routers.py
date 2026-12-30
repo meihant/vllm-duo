@@ -3,11 +3,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-import torch
 
 from vllm_dual.config import DualModelConfig
 from vllm_dual.configured import load_config, server_command
-from vllm_dual.routers import CanaryMarginRouter, load_source
+from vllm_dual.routers import load_router, load_source
 
 
 @pytest.mark.parametrize(
@@ -17,6 +16,9 @@ from vllm_dual.routers import CanaryMarginRouter, load_source
         "canary_native_three_margin",
         "grpo",
         "entropy",
+        "random",
+        "force_slm",
+        "force_llm",
         "citer",
         "collm",
         "r2r",
@@ -71,43 +73,6 @@ def test_external_router_configuration_rejects_incompatible_settings():
         DualModelConfig(router_type="typo")
 
 
-def test_canary_features_threshold_and_batch_order():
-    class Head:
-        config = {"top_k": 2}
-
-        def __call__(self, features):
-            self.features = features
-            return features[:, 0].float()
-
-    embedding = torch.tensor([[10.0, 11.0], [20.0, 21.0], [30.0, 31.0]])
-    hidden = torch.tensor([[-1.0, 7.0], [0.0, 8.0], [1.0, 9.0]])
-    logits = torch.tensor([[1.0, 4.0, 2.0], [5.0, 2.0, 3.0], [1.0, 2.0, 6.0]])
-    router = CanaryMarginRouter.__new__(CanaryMarginRouter)
-    router.head = Head()
-    router.threshold = 0.5
-    router.runner = SimpleNamespace(
-        execute_model_state=SimpleNamespace(logits=logits),
-        model=SimpleNamespace(embed_input_ids=lambda ids: embedding[ids]),
-    )
-    assert router.decide(["c", "a", "b"], hidden) == [0, 1, 1]
-    # Explicit expected features check the candidate embedding and descending logits.
-    torch.testing.assert_close(
-        router.head.features,
-        torch.tensor(
-            [
-                [-1.0, 7.0, 4.0, 2.0, 20.0, 21.0],
-                [0.0, 8.0, 5.0, 3.0, 10.0, 11.0],
-                [1.0, 9.0, 6.0, 2.0, 30.0, 31.0],
-            ],
-            dtype=torch.float16,
-        ),
-    )
-    router.threshold = 1.0
-    assert router.decide_device(["c", "a", "b"], hidden).tolist() == [0, 0, 0]
-    with pytest.raises(ValueError, match="one hidden state"):
-        router.decide(["c"], hidden)
-
-
 def test_missing_external_source_has_actionable_error(tmp_path):
     with pytest.raises(FileNotFoundError, match="Router source file not found"):
         load_source(tmp_path, "missing.py", "missing_router")
@@ -116,17 +81,15 @@ def test_missing_external_source_has_actionable_error(tmp_path):
 @pytest.mark.parametrize("nested", [False, True])
 def test_canary_accepts_repository_and_adapter_roots(tmp_path, nested):
     adapter = tmp_path / "tools/vllm_duo" if nested else tmp_path
-    source = adapter / "hf_eval/code/all_states/comb_jellies/r2r_disagreement_head.py"
-    source.parent.mkdir(parents=True)
-    source.write_text(
-        "from types import SimpleNamespace\n"
-        "def load(checkpoint, device):\n"
-        "    return SimpleNamespace(config={'hidden_dim': 8}, include_entropy=False), {}\n"
+    adapter.mkdir(parents=True, exist_ok=True)
+    (adapter / "router.py").write_text(
+        "def load_router(config, width, device, runner):\n"
+        "    return config.router_checkpoint, width, device, runner\n"
     )
     cfg = SimpleNamespace(
+        router_type="canary_native_three_margin",
         router_source=str(tmp_path),
         router_checkpoint="head.pt",
-        router_large_threshold=0.2,
     )
-    head = CanaryMarginRouter(cfg, 8, "cpu", None)
-    assert head.threshold == 0.2
+    model = SimpleNamespace(hf_config=SimpleNamespace(hidden_size=8))
+    assert load_router(cfg, model, "cpu", None) == ("head.pt", 8, "cpu", None)

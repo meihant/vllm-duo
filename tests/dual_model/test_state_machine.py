@@ -1,4 +1,4 @@
-from vllm_dual.router import LARGE, SMALL
+from vllm_dual.routers import LARGE, SMALL
 from vllm_dual.state import DualRequestState
 
 

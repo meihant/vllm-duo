@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from benchmarks.benchmark_dual_model import clustered_routes, percentile
-from vllm_dual.router import LARGE, SMALL
+from vllm_dual.routers import LARGE, SMALL
 
 
 def test_clustered_routes_preserve_probability_endpoints() -> None:

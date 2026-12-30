@@ -22,7 +22,7 @@ os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 import torch
 from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
 
-from vllm_dual.router import LARGE, ROUTE_NAMES, SMALL, DeterministicRouter
+from vllm_dual.routers import LARGE, ROUTE_NAMES, SMALL, DeterministicRouter
 from vllm_dual.state import DualRequestState, StepPlan
 from vllm_dual.trace import JsonlTraceWriter
 

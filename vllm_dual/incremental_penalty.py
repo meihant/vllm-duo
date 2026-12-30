@@ -31,8 +31,9 @@ def _penalize(
 class IncrementalPenalty:
     """Keep accepted output membership by request, never by transient batch row."""
 
-    def __init__(self, public, capacity, *, include_prompt=True):
+    def __init__(self, public, capacity, *, include_prompt=True, text_vocab=None):
         self.include_prompt = include_prompt
+        self.text_vocab = text_vocab
         self.public = public
         self.host = np.empty((capacity, 3), dtype=np.int32)
         self.free = list(range(capacity))
@@ -50,9 +51,15 @@ class IncrementalPenalty:
             if batch.frequency_penalties_reqs or batch.presence_penalties_reqs:
                 # vLLM tracks counts as well as membership for these penalties.
                 return native(logits, sampling_metadata, output_token_ids)
-            return self.apply(
-                logits, batch.req_ids, sampling_metadata.repetition_penalties
-            )
+            # Co-LLM masks the defer ID and padding before sampling. Its two
+            # runners have different physical widths but the same text prefix.
+            view = logits
+            if self.text_vocab is not None:
+                if logits.shape[-1] < self.text_vocab:
+                    raise ValueError("Invalid shared text vocabulary")
+                view = logits[:, :self.text_vocab]
+            self.apply(view, batch.req_ids, sampling_metadata.repetition_penalties)
+            return logits
 
         runner.sampler.apply_penalties = apply
 
@@ -103,6 +110,8 @@ class IncrementalPenalty:
                 # Seed from the public prompt once, never the private catch-up
                 # prompt. Recover a missing suffix after eviction or fallback.
                 prefix = request.prompt_token_ids if self.include_prompt else []
+                if prefix and self.text_vocab is not None:
+                    prefix = [i for i in prefix if i < self.text_vocab]
                 if prefix or size > 1:
                     index = torch.as_tensor(
                         prefix + tokens, device=logits.device, dtype=torch.long

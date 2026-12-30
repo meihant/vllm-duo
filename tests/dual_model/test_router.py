@@ -1,4 +1,4 @@
-from vllm_dual.router import LARGE, SMALL, DeterministicRouter, route_for_position
+from vllm_dual.routers import LARGE, SMALL, DeterministicRouter, route_for_position
 
 
 def test_route_is_stable() -> None:

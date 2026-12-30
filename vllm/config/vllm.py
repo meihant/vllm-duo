@@ -1034,6 +1034,16 @@ class VllmConfig:
             max_cudagraph_capture_size = (
                 self.compilation_config.max_cudagraph_capture_size
             )
+            dual = (
+                self.additional_config.get("dual_model")
+                if isinstance(self.additional_config, dict) else None
+            )
+            if (
+                max_cudagraph_capture_size is None
+                and self.compilation_config.cudagraph_capture_sizes is None
+                and isinstance(dual, dict) and dual.get("enabled")
+            ):
+                max_cudagraph_capture_size = 1024
             if max_cudagraph_capture_size is None:
                 max_cudagraph_capture_size = min(
                     self.scheduler_config.max_num_seqs * 2, 512

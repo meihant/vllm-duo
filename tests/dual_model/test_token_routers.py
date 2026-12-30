@@ -25,23 +25,23 @@ def router(cfg, logits, width=2):
     return load_router(cfg, model, "cpu", runner)
 
 
-def test_entropy_nats_with_masked_tokens():
+def test_normalized_entropy_with_masked_tokens():
     cfg = config(
         "entropy",
-        router_large_threshold=1.1,
+        router_large_threshold=0.75,
         queue_large=True,
         merge_route_readback=True,
     )
     assert cfg.routes_in_worker
     logits = torch.zeros(2, 4)
-    logits[0, 1:] = -torch.inf
+    logits[0, 2:] = -torch.inf
     policy = router(cfg, logits)
     hidden = torch.zeros(2, 2)
     assert policy.decide(["a", "b"], hidden) == [0, 1]
     assert policy.decide_device(["a", "b"], hidden).tolist() == [0, 1]
     with pytest.raises(ValueError, match="one hidden"):
         policy.decide(["a"], hidden)
-    for invalid in [-1, float("inf"), float("nan")]:
+    for invalid in [-1, 1.1, float("inf"), float("nan")]:
         with pytest.raises(ValueError, match="threshold"):
             config("entropy", router_large_threshold=invalid)
 
@@ -125,7 +125,9 @@ def test_missing_head(kind):
         config(kind)
 
 
-@pytest.mark.parametrize("kind", ["entropy", "collm"])
+@pytest.mark.parametrize(
+    "kind", ["entropy", "collm", "random", "force_slm", "force_llm"]
+)
 def test_checkpoint_free_worker_cannot_mix_policies(kind):
     with pytest.raises(ValueError, match="router_checkpoint"):
         config(kind, router_checkpoint="wrong.pt")
@@ -135,3 +137,32 @@ def test_checkpoint_free_worker_cannot_mix_policies(kind):
         config(kind, merge_route_readback=True)
     with pytest.raises(ValueError, match="lazy"):
         DualModelConfig(router_type=kind)
+
+
+@pytest.mark.parametrize("kind, expected", [("force_slm", 0), ("force_llm", 1)])
+def test_forced_router(kind, expected):
+    policy = router(config(kind), torch.randn(3, 5))
+    assert policy.decide(["c", "a", "b"], torch.randn(3, 2)) == [expected] * 3
+
+
+def test_random_tracks_accepted_positions():
+    import hashlib
+
+    policy = router(config("random", router_large_threshold=0.4), torch.zeros(2, 4))
+    hidden = torch.zeros(2, 2)
+    assert policy.decide(["a", "b"], hidden) == [0, 0]
+    for step in range(16):
+        for rid in ("a", "b"):
+            policy.commit(rid, step, 0)
+        expected = [
+            int(
+                int(hashlib.sha256(f"17:{rid}:{step}".encode()).hexdigest()[:16], 16)
+                / 2**64
+                > 0.6
+            )
+            for rid in ("b", "a")
+        ]
+        assert policy.decide_device(["b", "a"], hidden).tolist() == expected
+        assert policy.decide(["a", "b"], hidden) == expected[::-1]
+    policy.discard("a")
+    assert policy.decide(["a"], hidden[:1]) == [0]

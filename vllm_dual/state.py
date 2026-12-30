@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .router import LARGE, SMALL
+from .routers import LARGE, SMALL
 
 
 @dataclass(frozen=True)

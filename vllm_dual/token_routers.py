@@ -1,11 +1,14 @@
 """Token policies evaluated on the resident vLLM small model's forward pass."""
 
+import hashlib
+import math
+
 import torch
 from torch import nn
 
 
 class TokenRouter:
-    """Stateless policies share the worker's queued and immediate interfaces."""
+    """Token policies share the worker's queued and immediate interfaces."""
 
     def __init__(self, config, runner):
         self.threshold = config.router_large_threshold
@@ -33,7 +36,45 @@ class EntropyRouter(TokenRouter):
         # Full-vocabulary Shannon entropy in nats, before sampling penalties.
         logp = logits.float().log_softmax(-1)
         entropy = -(logp.exp() * logp.masked_fill(logp.isneginf(), 0)).sum(-1)
-        return entropy >= self.threshold
+        vocab = logits.shape[-1]
+        normalized = entropy / math.log(vocab) if vocab > 1 else entropy
+        return normalized >= self.threshold
+
+
+class ForceSLMRouter(TokenRouter):
+    def select_large(self, hidden, logits):
+        return logits.new_zeros(len(logits), dtype=torch.long)
+
+
+class ForceLLMRouter(TokenRouter):
+    def select_large(self, hidden, logits):
+        return logits.new_ones(len(logits), dtype=torch.long)
+
+
+class RandomRouter(TokenRouter):
+    """Match canary_pub. Start on SLM and draw only after an accepted token."""
+
+    def __init__(self, config, runner):
+        super().__init__(config, runner)
+        self.probability = self.threshold
+        self.seed = config.router_seed
+        self.next_large = {}
+
+    def decide(self, req_ids, hidden):
+        return [int(self.next_large.get(rid, False)) for rid in req_ids]
+
+    def decide_device(self, req_ids, hidden):
+        return torch.tensor(
+            self.decide(req_ids, hidden), device=hidden.device, dtype=torch.long
+        )
+
+    def commit(self, req_id, output_index, route):
+        key = f"{self.seed}:{req_id}:{output_index}".encode()
+        draw = int.from_bytes(hashlib.sha256(key).digest()[:8], "big") / 2**64
+        self.next_large[req_id] = draw > 1 - self.probability
+
+    def discard(self, req_id):
+        self.next_large.pop(req_id, None)
 
 
 class CoLLMRouter(TokenRouter):

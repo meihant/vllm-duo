@@ -49,7 +49,7 @@ def add_grpo_threshold_args(parser: argparse.ArgumentParser) -> None:
     )
 
 
-_CANARY_OPTIONS = (
+_QUEUE_OPTIONS = (
     "incremental_penalty",
     "incremental_blocks",
     "reuse_packed_history",
@@ -84,7 +84,7 @@ class DualModelConfig:
     merge_margin_readback: bool = False
     margin_v4: bool = False
     # Queued worker routing counts private input positions, including catch-up.
-    # None keeps the original 2 * max_num_seqs and V4 grace behavior.
+    # Resolve queued defaults only when the queue is enabled.
     queued_flush_positions: int | None = None
     queued_wait_rounds: int | None = None
 
@@ -99,27 +99,31 @@ class DualModelConfig:
     def __post_init__(self) -> None:
         if type(self.auto_split_kv_cache) is not bool:
             raise ValueError("auto_split_kv_cache must be a boolean")
-        queued_canary = (
-            self.queue_large
-            and self.router_type == "canary_native_three_margin"
-            and not self.large_prefix_cache
-        )
         if self.merge_route_readback is None:
-            object.__setattr__(self, "merge_route_readback", queued_canary)
-        active = queued_canary and self.merge_route_readback
-        for name in _CANARY_OPTIONS:
+            object.__setattr__(
+                self,
+                "merge_route_readback",
+                self.queue_optimizations
+                and self.has_token_router
+                and self.router_type != "comb_jellies",
+            )
+        if self.queue_large:
+            if self.queued_flush_positions is None:
+                object.__setattr__(self, "queued_flush_positions", 256)
+            if self.queued_wait_rounds is None:
+                object.__setattr__(self, "queued_wait_rounds", 4)
+        for name in _QUEUE_OPTIONS:
             value = getattr(self, name)
             if value is None:
-                object.__setattr__(self, name, active)
+                object.__setattr__(self, name, self.queue_optimizations)
             elif type(value) is not bool:
                 raise ValueError(f"{name} must be a boolean")
-            elif value and not active:
+            elif value and not self.queue_optimizations:
                 raise ValueError(
-                    f"{name} requires queued Canary, merged route readback "
-                    "and no private prefix cache"
+                    f"{name} requires queued routing without private prefix caching"
                 )
 
-        # Keep the original V4 CLI, grace round and deferred history. Route
+        # Keep the original V4 CLI and deferred history. Route
         # its fixed policy through the same fused path as phase 2.
         if self.margin_v4:
             if self.margin_delta not in (None, 0.2) or self.force_margin_small:
@@ -130,6 +134,9 @@ class DualModelConfig:
         if self.router_type not in external | {
             "grpo",
             "entropy",
+            "random",
+            "force_slm",
+            "force_llm",
             "r2r",
             "citer",
             "collm",
@@ -141,7 +148,10 @@ class DualModelConfig:
             raise ValueError("This router requires router_checkpoint and router_source")
         if self.router_type in {"r2r", "citer"} and not self.router_checkpoint:
             raise ValueError(f"{self.router_type} requires router_checkpoint")
-        if self.router_type in {"entropy", "collm"} and self.router_checkpoint:
+        if (
+            self.router_type in {"entropy", "collm", "random", "force_slm", "force_llm"}
+            and self.router_checkpoint
+        ):
             raise ValueError(
                 f"{self.router_type} does not use a separate router_checkpoint"
             )
@@ -158,14 +168,6 @@ class DualModelConfig:
             raise ValueError("Merged route readback requires queued token routing")
         if self.router_type == "grpo":
             validate_large_threshold(self.router_large_threshold)
-        elif self.router_type == "entropy":
-            if (
-                not math.isfinite(self.router_large_threshold)
-                or self.router_large_threshold < 0
-            ):
-                raise ValueError(
-                    "Entropy threshold must be finite and nonnegative (nats)"
-                )
         elif not 0 <= self.router_large_threshold <= 1:
             raise ValueError("router_large_threshold must be in [0, 1]")
         if self.large_prefix_cache and not self.queue_large:
@@ -211,7 +213,9 @@ class DualModelConfig:
             value = getattr(self, name)
             if value is not None:
                 if not self.queue_large or type(value) is not int or value < 1:
-                    raise ValueError(f"{name} requires queue_large and a positive integer")
+                    raise ValueError(
+                        f"{name} requires queue_large and a positive integer"
+                    )
         if self.large_min_batch_size <= 0:
             raise ValueError("large_min_batch_size must be positive")
         if self.large_max_wait_steps <= 0:
@@ -220,6 +224,20 @@ class DualModelConfig:
             route not in (0, 1) for route in self.forced_routes
         ):
             raise ValueError("forced routes must contain only 0 (small) or 1 (large)")
+
+    @property
+    def queue_optimizations(self) -> bool:
+        return self.queue_large and not self.large_prefix_cache
+
+    @property
+    def stage_routes(self) -> bool:
+        # Host decisions also need provisional plans for compact/overlapped steps.
+        return bool(
+            self.merge_route_readback
+            or self.merge_margin_readback
+            or self.compact_steps
+            or self.overlap_sampling
+        )
 
     @property
     def has_token_router(self) -> bool:
@@ -254,12 +272,8 @@ class DualModelConfig:
         else:
             del values["auto_split_kv_cache"]
         # Preserve the legacy wire format unless an option overrides its default.
-        default = (
-            self.queue_large and self.merge_route_readback
-            and self.router_type == "canary_native_three_margin"
-            and not self.large_prefix_cache
-        )
-        for name in _CANARY_OPTIONS:
+        default = self.queue_optimizations
+        for name in _QUEUE_OPTIONS:
             if values[name] == default:
                 del values[name]
         return values

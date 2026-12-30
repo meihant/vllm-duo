@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from vllm.v1.core.sched.output import SchedulerOutput
-from vllm_dual.router import LARGE
+from vllm_dual.routers import LARGE
 from vllm_dual.state import DualRequestState
 from vllm_dual.worker import DualWorker
 
@@ -46,3 +46,35 @@ def test_large_input_built_only_on_first_call_and_after_eviction():
     cached.clear()
     assert build(0).scheduled_new_reqs[0].prompt_token_ids == [1, 2, 3, 4]
     assert worker._history_slice.call_count == 2
+
+
+def test_host_and_device_routes_plan_identical_deferred_rows():
+    import torch
+    from vllm_dual.config import DualModelConfig
+    from vllm_dual.scheduler_output import DualStepMetadata
+
+    for routes in ([0, 1], torch.tensor([0, 1])):
+        worker = DualWorker.__new__(DualWorker)
+        worker.dual_model_config = DualModelConfig(
+            enabled=True, sync_forward_enabled=True, queue_large=True,
+            mode="lazy", router_type="entropy", merge_route_readback=isinstance(routes, torch.Tensor),
+        )
+        worker._staged_routes = None
+        worker.merged_readbacks = 0
+        worker._native_token_readback = lambda x: x.tolist()
+        worker.dual_request_states = {}
+        worker.pending_dual_steps = {}
+        worker.model_runner = SimpleNamespace(
+            input_batch=SimpleNamespace(req_ids=["a", "b"]),
+            requests={rid: SimpleNamespace(prompt_token_ids=[1, 2], output_token_ids=[])
+                      for rid in ("a", "b")},
+            discard_request_mask=SimpleNamespace(np=[False, False]),
+        )
+        base = SchedulerOutput.make_empty()
+        base.num_scheduled_tokens = {"a": 2, "b": 2}
+        meta = {rid: DualStepMetadata(None, 0, 2, 0, 0, ([7],), ([7],)) for rid in ("a", "b")}
+        worker._pending_planning = (base, meta, worker._stage_routes(routes))
+        assert worker._read_tokens_and_routes(torch.tensor([[7], [8]])) == [[7], []]
+        assert worker._pending_planning is None and worker._staged_routes is None
+        assert worker.pending_dual_steps["b"][0].large_delta == 2
+        assert worker.pending_dual_steps["a"][0].large_delta == 0

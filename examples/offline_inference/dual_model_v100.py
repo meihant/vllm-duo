@@ -22,7 +22,7 @@ os.environ.setdefault("VLLM_ATTENTION_BACKEND", "TRITON_ATTN")
 from vllm import LLM, SamplingParams  # noqa: E402
 
 from vllm_dual.config import DualModelConfig, add_grpo_threshold_args  # noqa: E402
-from vllm_dual.router import LARGE, SMALL  # noqa: E402
+from vllm_dual.routers import LARGE, SMALL  # noqa: E402
 from vllm_dual.trace import JsonlTraceWriter  # noqa: E402
 
 DEFAULT_PROMPT = "Give one concise fact about the Moon. Answer:"

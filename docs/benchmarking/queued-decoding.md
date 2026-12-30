@@ -12,12 +12,11 @@ server. Keep your existing model paths, KV budgets and router settings.
 | JSON field | Meaning | Default when omitted |
 | --- | --- | --- |
 | `max_num_seqs` | Maximum active requests | Set explicitly for batch experiments |
-| `max_cudagraph_capture_size` | Largest captured input token count | vLLM automatic sizing |
-| `additional_config.dual_model.queued_flush_positions` | Flush when queued input positions reach this count | Twice the maximum running request count |
-| `additional_config.dual_model.queued_wait_rounds` | Maximum additional small forwards after the oldest pending route | One round, retaining the existing conditional grace round for margin V4 |
+| `max_cudagraph_capture_size` | Largest captured input token count | 1024, capped by the batch token budget |
+| `additional_config.dual_model.queued_flush_positions` | Flush when queued input positions reach this count | 256 |
+| `additional_config.dual_model.queued_wait_rounds` | Maximum additional small forwards after the oldest pending route | 4 |
 
-Both queue overrides take positive integers. An explicit waiting limit replaces
-the V4 grace rule. The first limit reached triggers a flush. The scheduler
+Both queue overrides take positive integers. The first limit reached triggers a flush. The scheduler
 still drains if no small request can progress and splits private batches at
 the configured token budget. The trigger is not a hard batch size limit.
 `large_min_batch_size` and `large_max_wait_steps` belong to the separate
