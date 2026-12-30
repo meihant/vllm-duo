@@ -14,12 +14,13 @@ router to choose which model generates each token or span.
 
 | Router | Small Language Model | Large Language Model | Router Link |
 | --- | --- | --- | --- |
-| Entropy (heuristic) | Qwen3-0.6B | Qwen3-8B | |
+| Normalized entropy | Qwen3-0.6B | Qwen3-8B | [Example](examples/routers/entropy.json) |
+| Random or forced routing | Qwen3-0.6B | Qwen3-8B | [Router guide](docs/supported_routers.md) |
 | R2R | Qwen3-0.6B | Qwen3-8B | [Checkpoint](https://huggingface.co/nics-efc/R2R_router_collections/tree/main/Qwen3-0.6B%2BQwen3-8B) |
-| CITER | Qwen3-0.6B | Qwen3-32B | [Checkpoint registry](https://github.com/meihant/Canary/blob/main/checkpoints/baselines.json) |
-| Co-LLM | Co-LLM Qwen3-0.6B | Qwen3-32B | [Model registry](https://github.com/meihant/Canary/blob/main/checkpoints/baselines.json) |
+| CITER | Qwen3-0.6B | Qwen3-32B | [Checkpoint registry](https://github.com/meihant/canary_pub/blob/main/checkpoints/baselines.json) |
+| Co-LLM | Co-LLM Qwen3-0.6B | Qwen3-32B | [Model registry](https://github.com/meihant/canary_pub/blob/main/checkpoints/baselines.json) |
 | Comb-Jellies | Qwen3-0.6B | Qwen3-8B | [Checkpoint](https://github.com/meihant/comb_jellies_pub/tree/main/model/qwen3-0.6b-to-8b) |
-| Canary | Qwen3-0.6B | Qwen3-8B | [Checkpoints](https://github.com/meihant/Canary/tree/main/checkpoints) |
+| Canary | Qwen3-0.6B | Qwen3-8B | [Checkpoints](https://github.com/meihant/canary_pub/tree/main/checkpoints) |
 
 Separate KV caches keep both models aligned with the accepted output. It supports local inference
 and an OpenAI-compatible server with the same configuration. The examples use
